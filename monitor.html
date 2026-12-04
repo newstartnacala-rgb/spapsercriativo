@@ -23,7 +23,7 @@ if (!Element.prototype.matches) { Element.prototype.matches = Element.prototype.
 <script src="supabase-js-2.84.0.js"></script>
 <script>if (typeof supabase === "undefined") document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.84.0/dist/umd/supabase.js"><\/script>');</script>
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="spap-leitor.js?v=2.9.298"></script>
+<script src="spap-leitor.js?v=2.9.299"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js"></script>
 <style>
   :root {
@@ -1127,7 +1127,7 @@ html.escuro #gc-modal{filter:invert(1) hue-rotate(180deg);}
   }
   try{ if(localStorage.getItem('monitor_escuro')==='1') document.documentElement.classList.add('escuro'); }catch(e){}
 </script>
-<script src="app-android.js?v=2.9.298" defer></script>
+<script src="app-android.js?v=2.9.299" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:wght@700;800&family=Cinzel:wght@700;800;900&family=Montserrat:wght@600;700&display=swap" rel="stylesheet">
 </head>
@@ -2069,7 +2069,7 @@ async function iniciarMonitor() {
   intervalo = setInterval(() => { if (!window._saCodAberto) carregarTudo(); }, 30000);
   verificarNotifStatus();
   ligarVendasTempoReal();
-  // fotos antigas (base64) → armazém, em segundo plano (só depois de o SQL v2.9.298 ser corrido)
+  // fotos antigas (base64) → armazém, em segundo plano (só depois de o SQL v2.9.296 ser corrido)
   try { if (window.spapFotos && lojaId && !(isSuperAdmin && modoGeral)) spapFotos.migrarDepois(lojaId, 20000); } catch (e) {}
 }
 
@@ -2115,18 +2115,32 @@ function ligarVendasTempoReal() {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) _recarregarVendasJa(false); });
     window.addEventListener('online', () => _recarregarVendasJa(false));
   }
+  _ligarCanalVendas();
+}
+// Canal de tempo real SÓ da loja aberta (o servidor deixa de trabalhar para as vendas das outras lojas).
+// Escuta só «vendas»: os itens chegam um instante depois e são apanhados pelas recargas logo a seguir.
+let _canalVendasAlvo = null, _esperaRt = null;
+function _aoMudarVenda(payload) {
+  const v = (payload && (payload.new || payload.old)) || {};
+  if (!(isSuperAdmin && modoGeral) && v.loja_id && v.loja_id !== lojaId) return;
+  const nova = !!(payload && payload.eventType === 'INSERT');
+  clearTimeout(_esperaRt);
+  _esperaRt = setTimeout(() => _recarregarVendasJa(nova), 700);
+  // os itens da venda entram logo a seguir: mais duas recargas leves (só pedem o que é novo)
+  if (nova) { setTimeout(() => _recarregarVendasJa(false), 2200); setTimeout(() => _recarregarVendasJa(false), 6000); }
+}
+function _ligarCanalVendas() {
   try {
-    if (_canalVendas || !supabaseClient.channel) return;
-    let espera = null;
-    const aoMudar = (payload) => {
-      const v = (payload && (payload.new || payload.old)) || {};
-      if (!(isSuperAdmin && modoGeral) && v.loja_id && v.loja_id !== lojaId) return;
-      clearTimeout(espera);
-      espera = setTimeout(() => _recarregarVendasJa(payload && payload.eventType === 'INSERT'), 350);
-    };
-    _canalVendas = supabaseClient.channel('monitor-vendas-' + Date.now())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'vendas' }, aoMudar)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'venda_itens' }, aoMudar)
+    if (!supabaseClient || !supabaseClient.channel) return;
+    const alvo = (isSuperAdmin && modoGeral) ? 'geral' : lojaId;
+    if (!alvo) return;
+    if (_canalVendas && _canalVendasAlvo === alvo) return;
+    if (_canalVendas) { try { supabaseClient.removeChannel(_canalVendas); } catch (e) {} _canalVendas = null; }
+    _canalVendasAlvo = alvo;
+    const ouvir = { event: '*', schema: 'public', table: 'vendas' };
+    if (alvo !== 'geral') ouvir.filter = 'loja_id=eq.' + alvo;
+    _canalVendas = supabaseClient.channel('monitor-vendas-' + alvo + '-' + Date.now())
+      .on('postgres_changes', ouvir, _aoMudarVenda)
       .subscribe(st => { window._rtVendasOk = (st === 'SUBSCRIBED'); });
   } catch (e) {}
 }
@@ -2520,10 +2534,10 @@ function mostrarLojaEmCache() {
 }
 // só registos das lojas normais (no modo «Todas as Lojas» do Super Admin)
 function _soLojas(lista) { const ok = new Set((todasLojas || []).map(l => String(l.id))); return (lista || []).filter(x => ok.has(String(x.loja_id))); }
-// ===== TRÁFEGO MÍNIMO (v2.9.298) =====
+// ===== TRÁFEGO MÍNIMO (v2.9.299) =====
 // Vendas: o histórico fica guardado no aparelho e, de cada vez, só se pedem as vendas NOVAS (as vendas nunca
 // mudam depois de gravadas). De 5 em 5 min uma verificação leve (só uma contagem) confirma que nada falta.
-// Produtos: só texto + URL da foto e, depois da 1.ª vez, só o que mudou (com o SQL v2.9.298; sem ele, como antes).
+// Produtos: só texto + URL da foto e, depois da 1.ª vez, só o que mudou (com o SQL v2.9.296; sem ele, como antes).
 const _fase2 = new Set();
 const _vendasInc = new Map();      // chave → { lista, cursor, completo, tRecon }
 const _VENDAS_MAX = 6000;
@@ -2583,6 +2597,7 @@ async function _reconciliarVendas(chave, loja, est) {
 
 async function carregarTudo() {
   const meu = ++_pedidoCarga;
+  try { if (_canalVendas) _ligarCanalVendas(); } catch (e) {}   // mudou de loja: o canal passa a ser o da loja nova
   const chave = _chaveLojaAtual();
   const geral = isSuperAdmin && modoGeral;
   const lojaDoPedido = lojaId;
@@ -6147,6 +6162,8 @@ function verificarNovasVendas(vendasHoje) {
     if ((v.venda_itens || []).length) _notificarVenda(v);
     else { _semItens.set(v.id, Date.now()); setTimeout(() => _recarregarVendasJa(false), 2500); }
   });
+  // ainda há vendas à espera dos itens: volta a ver daqui a 3 s (até 60 s)
+  if (_semItens.size) { clearTimeout(window._semItensT); window._semItensT = setTimeout(() => _recarregarVendasJa(false), 3000); }
   if (novas.length > 6 && Notification.permission === 'granted') {
     try { new Notification('🛒 Mais ' + (novas.length - 6) + ' vendas', { body: 'Abre o Monitor para ver todas.' }); } catch (e) {}
   }
@@ -6466,7 +6483,7 @@ async function verificarAppAuto() {
   } catch (e) {}
 }
 // ===== AUTO-ATUALIZACAO (deteta nova versao no deploy) =====
-const MONITOR_VERSAO = '2.9.298';
+const MONITOR_VERSAO = '2.9.299';
 async function verificarAtualizacaoMonitor() {
   try {
     const res = await fetch('version.json?nocache=' + Date.now(), { cache: 'no-store' });

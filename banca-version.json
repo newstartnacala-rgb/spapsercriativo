@@ -1,8 +1,8 @@
 {
-  "versao": "3.7.75",
-  "data": "2026-11-28",
+  "versao": "3.7.76",
+  "data": "2026-12-04",
   "novidades": [
-    "Atualizações 100% automáticas: aparece a notificação «Nova atualização» e a Banca atualiza-se sozinha — sem a janela «Mais tarde / Atualizar»"
+    "Monitor da Banca mais rápido a mostrar as vendas novas e menos carga no servidor"
   ],
   "melhorias": [
     "Definições do Monitor da Banca: nova opção «Visitar o website»",

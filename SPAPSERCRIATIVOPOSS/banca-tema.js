@@ -179,6 +179,8 @@
     if (!s || !s.lojaId || typeof supabaseClient === 'undefined') return;
     _sync.ligado = true;
     var loja = s.lojaId, filtro = 'loja_id=eq.' + loja, mon = document.body.classList.contains('pg-mon');
+    // O Monitor da Banca já tem o seu canal completo (ligarTempoRealBanca, com a sua reserva): não duplica.
+    if (mon && typeof window.ligarTempoRealBanca === 'function') return;
     try {
       var ch = supabaseClient.channel('banca-sync-' + loja + '-' + (mon ? 'mon' : 'vend'));
       if (mon) {

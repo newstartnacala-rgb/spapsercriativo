@@ -90,9 +90,9 @@
   .seg-atual b{display:block;font-size:14.5px;color:var(--nv);word-break:break-all;}
   .seg-nota{font-size:12px;color:#94a3b8;text-align:center;margin-top:10px;}
 </style>
-<link rel="stylesheet" href="banca-tema.css?v=3.7.75">
-<script src="banca-tema.js?v=3.7.75" defer></script>
-<script src="app-android.js?v=3.7.75" defer></script>
+<link rel="stylesheet" href="banca-tema.css?v=3.7.76">
+<script src="banca-tema.js?v=3.7.76" defer></script>
+<script src="app-android.js?v=3.7.76" defer></script>
 </head>
 <body>
 <div id="carregando" class="carregar tc-banca">
@@ -1219,14 +1219,14 @@ function superPedirCodigo(nome, email){
 // ===== TEMPO REAL: o que a Banca envia aparece aqui em ~1 segundo =====
 // 1) Realtime do Supabase (instantâneo); 2) reserva: uma verificação leve a cada segundo, com a app aberta.
 let _trCanal=null, _trTimer=null, _trEspera=null, _trProd=false, _trUltimo=null, _trAVer=false;
-function _trAtualizar(comProdutos){
+function _trAtualizar(comProdutos, ms){
   if(comProdutos) _trProd=true;
   clearTimeout(_trEspera);
   _trEspera=setTimeout(async ()=>{
     const p=_trProd; _trProd=false;
     try{ if(p) await carregarProdutos(); await Promise.all([carregarResumo(), carregarDescontos()]); }catch(e){}
     try{ const ti=document.getElementById('tela-inventario'); if(ti && ti.classList.contains('ativa') && !Object.keys(_invCont||{}).length) renderInventario(); }catch(e){}
-  }, 1200);   // uma venda mexe em vendas + itens + stock: junta tudo numa só atualização
+  }, ms||1200);   // uma venda mexe em vendas + itens + stock: junta tudo numa só atualização
 }
 function ligarTempoRealBanca(){
   if(!sessao || !sessao.lojaId) return;
@@ -1235,8 +1235,17 @@ function ligarTempoRealBanca(){
     if(_trCanal){ supabaseClient.removeChannel && supabaseClient.removeChannel(_trCanal); _trCanal=null; }
     if(supabaseClient.channel){
       let c=supabaseClient.channel('banca-monitor-'+loja+'-'+Date.now());
-      ['vendas','venda_itens','produtos','perdas','entregas','descontos','despachos','devolucoes'].forEach(t=>{
-        c=c.on('postgres_changes',{event:'*',schema:'public',table:t,filter:'loja_id=eq.'+loja}, ()=>_trAtualizar(t!=='vendas' && t!=='descontos' && t!=='entregas'));
+      // um só canal (antes havia dois a ouvir as mesmas tabelas) e sem «venda_itens»: a venda avisa e os itens
+      // são apanhados pelas recargas logo a seguir (o servidor trabalha muito menos)
+      ['vendas','produtos','perdas','entregas','descontos','despachos','devolucoes'].forEach(t=>{
+        c=c.on('postgres_changes',{event:'*',schema:'public',table:t,filter:'loja_id=eq.'+loja}, (m)=>{
+          const _novaV = t==='vendas' && m && m.eventType==='INSERT';
+          _trAtualizar(t!=='vendas' && t!=='descontos' && t!=='entregas', _novaV ? 700 : 0);
+          if(_novaV){
+            setTimeout(()=>_trAtualizar(false), 2500); setTimeout(()=>_trAtualizar(false), 6000);
+            const v=m.new; try{ if(v && window.toast) toast('🛒 Nova venda: MT '+(parseFloat(v.total)||0).toFixed(2),'ok'); }catch(e){}
+          }
+        });
       });
       c=c.on('postgres_changes',{event:'INSERT',schema:'public',table:'atividade_log',filter:'loja_id=eq.'+loja}, ()=>{ try{ spapAvisosVerificar(); }catch(e){} });
       _trCanal=c.subscribe(st=>{ window._trRtOk=(st==='SUBSCRIBED'); });
