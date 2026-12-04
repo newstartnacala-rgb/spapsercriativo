@@ -1,8 +1,8 @@
 {
-  "versao": "2.9.300",
+  "versao": "2.9.301",
   "data": "2026-12-04",
   "novidades": [
-    "Avisos de «A loja abriu» e «Dia entregue» mais legíveis: letras grandes e escuras, sem efeitos"
+    "Definições do Monitor mais rápidas: arrastar para cima e para baixo fica fluido"
   ],
   "melhorias": [
     "Definições do Monitor: nova opção «Visitar o website»",

@@ -23,7 +23,7 @@ if (!Element.prototype.matches) { Element.prototype.matches = Element.prototype.
 <script src="supabase-js-2.84.0.js"></script>
 <script>if (typeof supabase === "undefined") document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.84.0/dist/umd/supabase.js"><\/script>');</script>
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="spap-leitor.js?v=2.9.300"></script>
+<script src="spap-leitor.js?v=2.9.301"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js"></script>
 <style>
   :root {
@@ -488,8 +488,11 @@ if (!Element.prototype.matches) { Element.prototype.matches = Element.prototype.
   #def-sheet.aberto { visibility:visible; pointer-events:auto; background:rgba(8,20,60,.42); transition:background-color .22s ease; }
   #def-sheet .def-box { transform:translateY(105%); transition:transform .26s cubic-bezier(.2,.8,.2,1); will-change:transform; backface-visibility:hidden; -webkit-backface-visibility:hidden; }
   #def-sheet.aberto .def-box { transform:none; }
-  body:has(#def-sheet.aberto) #app, body:has(#def-sheet.aberto) .secao-card, body:has(#def-sheet.aberto) .vazio-vendas,
-  body:has(#def-sheet.aberto) .kpi::after, body:has(#def-sheet.aberto) .kpi *, body:has(#def-sheet.aberto) .cg-card * { animation-play-state:paused !important; }
+  /* Definições abertas: TODAS as animações do ecrã de trás param (o arrastar da folha fica fluido no telemóvel) */
+  html.def-aberta body > :not(#def-sheet), html.def-aberta body > :not(#def-sheet) *,
+  html.def-aberta body > :not(#def-sheet)::before, html.def-aberta body > :not(#def-sheet)::after,
+  html.def-aberta body > :not(#def-sheet) *::before, html.def-aberta body > :not(#def-sheet) *::after { animation-play-state:paused !important; }
+  #def-sheet .def-box { overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
   .def-box { width:100%; max-width:480px; max-height:88vh; overflow:auto; background:linear-gradient(180deg,#f7faff,#edf3ff); border-radius:26px 26px 0 0;
              padding:10px 16px calc(18px + env(safe-area-inset-bottom)); box-shadow:0 -14px 40px rgba(8,30,90,.25); }
   .def-pega { width:44px; height:5px; border-radius:9px; background:#c9d6ee; margin:2px auto 12px; }
@@ -1127,7 +1130,7 @@ html.escuro #gc-modal{filter:invert(1) hue-rotate(180deg);}
   }
   try{ if(localStorage.getItem('monitor_escuro')==='1') document.documentElement.classList.add('escuro'); }catch(e){}
 </script>
-<script src="app-android.js?v=2.9.300" defer></script>
+<script src="app-android.js?v=2.9.301" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:wght@700;800&family=Cinzel:wght@700;800;900&family=Montserrat:wght@600;700&display=swap" rel="stylesheet">
 </head>
@@ -2534,7 +2537,7 @@ function mostrarLojaEmCache() {
 }
 // só registos das lojas normais (no modo «Todas as Lojas» do Super Admin)
 function _soLojas(lista) { const ok = new Set((todasLojas || []).map(l => String(l.id))); return (lista || []).filter(x => ok.has(String(x.loja_id))); }
-// ===== TRÁFEGO MÍNIMO (v2.9.300) =====
+// ===== TRÁFEGO MÍNIMO (v2.9.301) =====
 // Vendas: o histórico fica guardado no aparelho e, de cada vez, só se pedem as vendas NOVAS (as vendas nunca
 // mudam depois de gravadas). De 5 em 5 min uma verificação leve (só uma contagem) confirma que nada falta.
 // Produtos: só texto + URL da foto e, depois da 1.ª vez, só o que mudou (com o SQL v2.9.296; sem ele, como antes).
@@ -6261,9 +6264,10 @@ function irAba(aba) {
 }
 function abrirDefinicoes() {
   _defSync();
+  document.documentElement.classList.add('def-aberta');
   document.getElementById('def-sheet').classList.add('aberto');
 }
-function fecharDefinicoes() { document.getElementById('def-sheet').classList.remove('aberto'); }
+function fecharDefinicoes() { document.getElementById('def-sheet').classList.remove('aberto'); document.documentElement.classList.remove('def-aberta'); }
 // Pré-descodifica os ícones da folha para não aparecerem a piscar na 1.ª abertura
 window.addEventListener('load', function(){ document.querySelectorAll('#def-sheet img').forEach(function(i){ try { i.decode && i.decode().catch(function(){}); } catch(e) {} }); });
 function _defSync() {
@@ -6483,7 +6487,7 @@ async function verificarAppAuto() {
   } catch (e) {}
 }
 // ===== AUTO-ATUALIZACAO (deteta nova versao no deploy) =====
-const MONITOR_VERSAO = '2.9.300';
+const MONITOR_VERSAO = '2.9.301';
 async function verificarAtualizacaoMonitor() {
   try {
     const res = await fetch('version.json?nocache=' + Date.now(), { cache: 'no-store' });
