@@ -1,0 +1,13 @@
+name: Teste TURN (temporário)
+on: { push: { branches: [teste-turn] } }
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq coturn >/dev/null
+      - name: Open Relay (credenciais públicas)
+        run: |
+          for porta in 80 443 3478; do
+            echo "== openrelay.metered.ca:$porta (UDP)"; timeout 25 turnutils_uclient -y -c -n 1 -u openrelayproject -w openrelayproject -p $porta openrelay.metered.ca 2>&1 | grep -iE "allocat|error|success|401|403|Total|lost" | head -5 || true
+            echo "== openrelay.metered.ca:$porta (TCP)"; timeout 25 turnutils_uclient -t -y -c -n 1 -u openrelayproject -w openrelayproject -p $porta openrelay.metered.ca 2>&1 | grep -iE "allocat|error|success|401|403|Total|lost" | head -5 || true
+          done
