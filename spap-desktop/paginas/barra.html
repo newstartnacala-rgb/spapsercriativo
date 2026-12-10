@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<title>SPAP Sercriativo</title>
+<style>
+  /* Faixa de cima da janela: sem nome, com a mesma cor do topo da app (arrasta-se para mover a janela) */
+  html,body { margin:0; height:100%; overflow:hidden; background:#15151d; }
+  #faixa { position:fixed; inset:0; -webkit-app-region:drag; background:var(--c, #15151d); transition:background .25s ease; }
+</style>
+</head>
+<body><div id="faixa"></div>
+<script>
+  window.spapCorFaixa = function (css) { document.getElementById('faixa').style.setProperty('--c', css); document.body.style.background = css; };
+</script>
+</body>
+</html>

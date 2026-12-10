@@ -1,8 +1,9 @@
 {
-  "versao": "3.7.77",
-  "data": "2026-12-04",
+  "versao": "3.7.78",
+  "data": "2026-12-10",
   "novidades": [
-    "Avisos de «A banca abriu» e «Dia entregue» mais legíveis: letras grandes e escuras, sem efeitos"
+    "Leitor de código de barras (USB/Bluetooth e câmara) no Monitor da Banca: Stock, Inventário e Enviar despacho",
+    "Correcção: o leitor já não confunde produtos com códigos parecidos"
   ],
   "melhorias": [
     "Definições do Monitor da Banca: nova opção «Visitar o website»",

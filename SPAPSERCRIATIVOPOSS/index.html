@@ -357,7 +357,7 @@ if (!Element.prototype.matches) { Element.prototype.matches = Element.prototype.
 /* Carrinho 3D (imagem) no lugar do emoji 🛒 — do MESMO tamanho do emoji (1,2 em), igual em Windows, Android, iPhone e tablets */
 .spap-carro{display:inline-block;width:1.2em;height:1.2em;object-fit:contain;vertical-align:-.2em;margin:0;pointer-events:none;user-select:none;-webkit-user-drag:none}
 </style>
-<script src="app-android.js?v=2.9.301" defer></script>
+<script src="app-android.js?v=2.9.302" defer></script>
 <style>/* a interface antiga nunca aparece: o ecrã antigo fica invisível até o novo abrir (sem piscar) */ body:not(.modo2) #tela-pdv { visibility:hidden !important; }</style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Sora:wght@700;800&display=swap" rel="stylesheet">
@@ -533,6 +533,7 @@ body.spap-leve #m2-grid .m2-card { animation: none !important; transition: none 
       <button class="menu-fechar" onclick="fecharMenu()" aria-label="Fechar">✕</button>
     </div>
     <div class="menu-painel-corpo" id="menu-painel-corpo">
+      <div id="svc-cartao-loja"></div>
       <div class="menu-grelha" id="menu-grelha-todos"></div>
     </div>
   </div>
@@ -1385,6 +1386,7 @@ body.spap-leve #m2-grid .m2-card { animation: none !important; transition: none 
 <script src="spap-erros.js?v=2"></script>
 <script src="supabase-config.js?v=7"></script>
 <script src="spap-fotos.js?v=1"></script>
+<script src="spap-video.js?v=1"></script>
 <script src="spap-atualizando.js?v=2"></script>
 <script src="spap-avisos.js?v=7"></script>
 <script src="spap-expirou.js?v=2"></script>
@@ -1922,8 +1924,22 @@ body.spap-leve #m2-grid .m2-card { animation: none !important; transition: none 
     // Carrega as imagens em 2º plano, só se houver rede (não bloqueia nada)
     carregarImagensEmSegundoPlano();
     if (!window._produtosAoVivoLigado) { window._produtosAoVivoLigado = true; ligarProdutosAoVivo(); }
+    // Videochamadas com o Monitor (só sinais pelo Realtime, sem base de dados)
+    try { if (window.spapVideo && !window._spapVcLigada) { window._spapVcLigada = true; spapVcLoja(); } } catch (e) {}
     // Fotos antigas (base64) → armazém, aos poucos e em segundo plano (só depois de o SQL v2.9.296 ser corrido)
     try { if (window.spapFotos && !window._spapMigLigada) { window._spapMigLigada = true; spapFotos.migrarDepois(sessaoAtual.lojaId); setInterval(function(){ try { spapFotos.migrarDepois(sessaoAtual.lojaId, 1000); } catch(e){} }, 30 * 60000); } } catch(e) {}
+  }
+
+  // ===== VIDEOCHAMADA com o Monitor (spap-video.js) =====
+  async function spapVcLoja() {
+    if (!window.spapVideo || !sessaoAtual) return;
+    let dono = (sessaoAtual.user && sessaoAtual.user.id) || null;
+    // a mesma conta que o Monitor usa para a chamada (o dono da loja): uma consulta pequena, uma vez por abertura
+    try { if (navigator.onLine !== false) { const { data } = await supabaseClient.from('membros_loja').select('user_id,papel').eq('loja_id', sessaoAtual.lojaId).limit(50); const d = spapVideo.dono(data); if (d) dono = d; } } catch (e) {}
+    if (!dono) return;
+    const balcao = sessaoAtual.vendedorCodigo ? ('Balcão ' + sessaoAtual.vendedorCodigo) : 'Balcão';
+    spapVideo.iniciar({ lojaId: sessaoAtual.lojaId, userId: dono, papel: 'loja', nome: balcao, nomeLoja: sessaoAtual.nomeLoja });
+    const el = document.getElementById('svc-cartao-loja'); if (el && !el.dataset.ok) { el.dataset.ok = '1'; spapVideo.cartao(el); }
   }
 
   // ===== PRODUTOS AO VIVO: o que o dono cadastra/altera no Monitor aparece logo na Venda =====
@@ -2630,6 +2646,11 @@ async function scannerFechar() {
     return false;
   }
   function _acharPorCodigo(lido) {
+    // 1.º o código exactamente igual (evita escolher um produto «parecido» quando há os dois)
+    const l = String(lido || '').toLowerCase().trim(), dl = l.replace(/\D/g, '');
+    const exacto = (produtos || []).find(p => { const a = String(p.codbarras || '').toLowerCase().trim(), c = String(p.codigo || '').toLowerCase().trim();
+      return (a && (a === l || (dl && a.replace(/\D/g, '') === dl))) || (c && c === l); });
+    if (exacto) return exacto;
     return (produtos || []).find(p => _codigoBate(p.codbarras, lido) || _codigoBate(p.codigo, lido)) || null;
   }
 
@@ -4280,6 +4301,7 @@ async function scannerFechar() {
     { id: 'aviso-despacho',     secao: 'stock',   emoji: '🚚', cor: 'cor-laranja',  label: 'Aviso de despacho',        acao: 'avisoDespacho' },
     { id: 'transferir-loja',    secao: 'stock',   emoji: '🔄', cor: 'cor-azul',     label: 'Transferir p/ outra loja', acao: 'transferirLoja' },
     { id: 'emergencia',         secao: 'stock',   emoji: '🆘', cor: 'cor-vermelho', label: 'Emergência (avisar dono)', acao: 'emergencia' },
+    { id: 'videochamada',       secao: 'stock',   emoji: '📹', cor: 'cor-verde',    label: 'Videochamada (Monitor)',   acao: 'videochamada' },
     // ---- Secção Outro ----
     { id: 'etiquetas',          secao: 'outro',   emoji: '🏷️', cor: 'cor-amarelo',  label: 'Criar Código de Barras',  acao: 'abrirEtiquetadora' },
     { id: 'impressora',         secao: 'outro',   emoji: '🖨️', cor: 'cor-laranja',  label: 'Impressora & Scanner',    acao: 'abrirImpressora' },
@@ -4326,6 +4348,7 @@ async function scannerFechar() {
     if (acao === 'verPerdas') { fecharMenu(); marcarPerdaVermelho(false); abrirVerPerdas(); return; }
     if (acao === 'transferirLoja') { fecharMenu(); abrirTransferencias(); return; }
     if (acao === 'emergencia') { fecharMenu(); enviarEmergencia(); return; }
+    if (acao === 'videochamada') { fecharMenu(); if (window.spapVideo) spapVideo.ligar(); return; }
     mostrarNotif('🔧 Esta função ainda não está disponível.', false);
   }
 
@@ -6382,7 +6405,7 @@ async function scannerFechar() {
 
   // ===== SISTEMA DE ATUALIZAÇÃO AUTOMÁTICA =====
   // Versão instalada nesta build. Mantém em sincronia com version.json a cada deploy.
-  const VERSAO_ATUAL = '2.9.301';
+  const VERSAO_ATUAL = '2.9.302';
   // Funciona comparando version.json do servidor com a versão guardada no localStorage.
   // Quando fazes deploy novo no Vercel, só precisas de mudar o número em version.json.
   // O PDV detecta automaticamente e pede para atualizar — sem alterar o index.html.

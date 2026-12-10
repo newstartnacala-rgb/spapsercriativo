@@ -2,7 +2,7 @@
 // Abre o sistema SPAP (Loja, Monitor, Banca e Vendas, Monitor e Banca) numa janela própria,
 // funciona sem internet (como no telemóvel) e actualiza-se sozinho.
 'use strict';
-const { app, BrowserWindow, Menu, shell, session, dialog, ipcMain } = require('electron');
+const { app, BrowserWindow, BrowserView, Menu, shell, session, dialog, ipcMain } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -30,7 +30,12 @@ function gravarConf(c) { try { fs.writeFileSync(FICH_CONF(), JSON.stringify(c));
 let conf = {};
 
 let win = null;
+let view = null;           // a app (Loja, Monitor…) fica numa «vista» por baixo da faixa de cima
 let baseIdx = 0;
+// Faixa de cima: sem título nem nome — só a cor do topo da app e os botões _ ☐ ✕ do Windows
+const FAIXA = 32;
+let emEcraInteiro = false;
+function wcApp() { return view ? view.webContents : (win && win.webContents); }
 
 function ehProprio(url) {
   try {
@@ -48,18 +53,18 @@ function urlDaApp(tipo) { return BASES[baseIdx] + (APPS[tipo] || APPS.loja).pagi
 function abrirEscolha() {
   if (!win) return;
   win.setTitle('SPAP Sercriativo');
-  win.loadFile(path.join(__dirname, 'paginas', 'escolher.html'));
+  wcApp().loadFile(path.join(__dirname, 'paginas', 'escolher.html'));
 }
 function abrirApp(tipo) {
   if (!APPS[tipo]) return abrirEscolha();
   conf.app = tipo; gravarConf(conf);
   baseIdx = 0;
   win.setTitle('SPAP Sercriativo — ' + APPS[tipo].nome);
-  win.loadURL(urlDaApp(tipo));
+  wcApp().loadURL(urlDaApp(tipo));
   montarMenu();
 }
 function semLigacao() {
-  win.loadFile(path.join(__dirname, 'paginas', 'offline.html'), { query: { app: conf.app || '' } });
+  wcApp().loadFile(path.join(__dirname, 'paginas', 'offline.html'), { query: { app: conf.app || '' } });
 }
 
 // ---------- janela ----------
@@ -68,11 +73,48 @@ function criarJanela() {
     width: 1366, height: 800, minWidth: 960, minHeight: 600,
     show: false, backgroundColor: '#15151d', icon: ICONE, autoHideMenuBar: true,
     title: 'SPAP Sercriativo',
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, spellcheck: false }
+    // sem a barra de título do Windows (nome em cima): só os botões _ ☐ ✕ por cima da faixa com a cor da app
+    titleBarStyle: 'hidden',
+    titleBarOverlay: { color: '#15151d', symbolColor: '#ffffff', height: FAIXA },
+    webPreferences: { contextIsolation: true, nodeIntegration: false, spellcheck: false }
   });
-  win.once('ready-to-show', () => { win.maximize(); win.show(); });
+  win.loadFile(path.join(__dirname, 'paginas', 'barra.html'));
+  view = new BrowserView({ webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, spellcheck: false } });
+  view.setBackgroundColor('#15151d');
+  win.setBrowserView(view);
+  const ajustar = () => {
+    if (!win || !view) return;
+    const [w, h] = win.getContentSize(), topo = emEcraInteiro ? 0 : FAIXA;
+    view.setBounds({ x: 0, y: topo, width: w, height: Math.max(0, h - topo) });
+  };
+  ajustar();
+  ['resize', 'maximize', 'unmaximize', 'restore'].forEach(ev => win.on(ev, () => setTimeout(ajustar, 0)));
+  win.on('enter-full-screen', () => { emEcraInteiro = true; ajustar(); });
+  win.on('leave-full-screen', () => { emEcraInteiro = false; ajustar(); });
+  win.once('ready-to-show', () => { win.maximize(); win.show(); ajustar(); });
 
-  const wc = win.webContents;
+  const wc = view.webContents;
+  // A faixa de cima toma a cor do topo da app (lida nos próprios píxeis: funciona com qualquer cor, tema ou degradê)
+  let corAnt = '';
+  const pintarFaixa = () => {
+    if (!win || !view || emEcraInteiro || wc.isLoading()) return;
+    const [w] = win.getContentSize(); if (w < 50) return;
+    wc.capturePage({ x: 0, y: 0, width: w, height: 3 }).then(img => {
+      const sz = img.getSize(); if (!sz.width) return;
+      const b = img.toBitmap(), larg = sz.width;
+      const cor = fx => { const x = Math.min(larg - 1, Math.max(0, Math.round(larg * fx))), i = (larg * 1 + x) * 4; return [b[i + 2], b[i + 1], b[i]]; };   // BGRA
+      const e = cor(0.02), m = cor(0.5), d = cor(0.985);
+      const hex = c => '#' + c.map(v => ('0' + (v | 0).toString(16)).slice(-2)).join('');
+      const css = 'linear-gradient(90deg,' + hex(e) + ',' + hex(m) + ' 50%,' + hex(d) + ')';
+      if (css === corAnt) return; corAnt = css;
+      const lum = (0.299 * d[0] + 0.587 * d[1] + 0.114 * d[2]) / 255;
+      try { win.setTitleBarOverlay({ color: hex(d), symbolColor: lum > 0.6 ? '#1f2937' : '#ffffff', height: FAIXA }); } catch (er) {}
+      win.webContents.executeJavaScript('window.spapCorFaixa && spapCorFaixa(' + JSON.stringify(css) + ')').catch(() => {});
+    }).catch(() => {});
+  };
+  wc.on('did-finish-load', () => { setTimeout(pintarFaixa, 120); setTimeout(pintarFaixa, 900); });
+  wc.on('did-navigate-in-page', () => setTimeout(pintarFaixa, 300));
+  setInterval(() => { if (win && win.isFocused()) pintarFaixa(); }, 1500);   // o tema/ecrã da app pode mudar (claro/escuro, menus)
   // As páginas reconhecem a app pela assinatura «SPAPApp/…» (entra só com o código do balconista, guarda a conta, etc.)
   const ua = wc.getUserAgent().replace(/\s?Electron\/[\d.]+/i, '').replace(/\s?spap-sercriativo-pc\/[\d.]+/i, '');
   wc.setUserAgent(ua + ' SPAPApp/pc/' + app.getVersion() + ' SPAPDesktop');
@@ -92,7 +134,7 @@ function criarJanela() {
   wc.on('did-fail-load', (e, codigo, desc, url, principal) => {
     if (!principal || codigo === -3) return;            // -3 = carregamento cancelado (normal)
     if (url && url.indexOf('file:') === 0) return;
-    if (baseIdx < BASES.length - 1) { baseIdx++; win.loadURL(urlDaApp(conf.app)); }
+    if (baseIdx < BASES.length - 1) { baseIdx++; wc.loadURL(urlDaApp(conf.app)); }
     else semLigacao();
   });
   wc.on('context-menu', (e, p) => menuDoRato(p));
@@ -111,7 +153,7 @@ function montarMenu() {
       { label: 'Abrir', submenu: itensApp() },
       { label: 'Escolher a app…', accelerator: 'CmdOrCtrl+Shift+A', click: abrirEscolha },
       { type: 'separator' },
-      { label: 'Imprimir', accelerator: 'CmdOrCtrl+P', click: () => win && win.webContents.print() },
+      { label: 'Imprimir', accelerator: 'CmdOrCtrl+P', click: () => wcApp() && wcApp().print() },
       { type: 'separator' },
       { label: 'Procurar actualizações', click: () => procurarAtualizacoes(true) },
       { label: 'Sobre', click: sobre },
@@ -119,15 +161,15 @@ function montarMenu() {
       { label: 'Sair', role: 'quit' }
     ] },
     { label: 'Ver', submenu: [
-      { label: 'Recarregar', accelerator: 'F5', click: () => win && win.webContents.reload() },
-      { label: 'Recarregar (forçar)', accelerator: 'CmdOrCtrl+F5', click: () => win && win.webContents.reloadIgnoringCache() },
+      { label: 'Recarregar', accelerator: 'F5', click: () => wcApp() && wcApp().reload() },
+      { label: 'Recarregar (forçar)', accelerator: 'CmdOrCtrl+F5', click: () => wcApp() && wcApp().reloadIgnoringCache() },
       { type: 'separator' },
-      { label: 'Aumentar', role: 'zoomIn', accelerator: 'CmdOrCtrl+=' },
-      { label: 'Diminuir', role: 'zoomOut' },
-      { label: 'Tamanho normal', role: 'resetZoom' },
+      { label: 'Aumentar', accelerator: 'CmdOrCtrl+=', click: () => { const w = wcApp(); if (w) w.setZoomLevel(w.getZoomLevel() + 0.5); } },
+      { label: 'Diminuir', accelerator: 'CmdOrCtrl+-', click: () => { const w = wcApp(); if (w) w.setZoomLevel(w.getZoomLevel() - 0.5); } },
+      { label: 'Tamanho normal', accelerator: 'CmdOrCtrl+0', click: () => { const w = wcApp(); if (w) w.setZoomLevel(0); } },
       { type: 'separator' },
       { label: 'Ecrã inteiro', role: 'togglefullscreen', accelerator: 'F11' },
-      { label: 'Ferramentas (suporte técnico)', role: 'toggleDevTools', accelerator: 'CmdOrCtrl+Shift+I' }
+      { label: 'Ferramentas (suporte técnico)', accelerator: 'CmdOrCtrl+Shift+I', click: () => wcApp() && wcApp().toggleDevTools() }
     ] }
   ]);
   Menu.setApplicationMenu(m);
@@ -138,7 +180,7 @@ function menuDoRato(p) {
   else if (p.selectionText) t.push({ label: 'Copiar', role: 'copy' }, { type: 'separator' });
   t.push(
     { label: 'Abrir', submenu: itensApp() },
-    { label: 'Recarregar', click: () => win.webContents.reload() },
+    { label: 'Recarregar', click: () => wcApp().reload() },
     { label: 'Ecrã inteiro', click: () => win.setFullScreen(!win.isFullScreen()) },
     { type: 'separator' },
     { label: 'Procurar actualizações', click: () => procurarAtualizacoes(true) },

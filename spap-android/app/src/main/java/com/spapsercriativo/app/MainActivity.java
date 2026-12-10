@@ -81,6 +81,7 @@ public class MainActivity extends Activity {
     private static final int REQ_CAMERA = 102;
     private static final int REQ_NOTIF = 103;
     private static final int REQ_CAMERA_WEB = 104;
+    private String[] recursosWeb = null;   // câmara e/ou microfone pedidos pela página
     /** Pedido de câmara da página (leitor de códigos de barras) à espera da autorização do Android. */
     private PermissionRequest pedidoCamaraWeb;
     private static final String CANAL = "alertas_spap";
@@ -389,19 +390,29 @@ public class MainActivity extends Activity {
             }
         }
 
-        /** A página pede a câmara (leitor de códigos de barras): autoriza, pedindo antes a permissão do Android se faltar. */
+        /** A página pede a câmara (leitor de códigos) e/ou o microfone (videochamadas): autoriza,
+         *  pedindo antes as permissões do Android que faltarem. */
         @Override
         public void onPermissionRequest(final PermissionRequest req) {
             ui.post(() -> {
-                boolean video = false;
-                for (String r : req.getResources()) if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)) video = true;
-                if (!video) { req.deny(); return; }
-                if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                java.util.ArrayList<String> rec = new java.util.ArrayList<>();
+                java.util.ArrayList<String> falta = new java.util.ArrayList<>();
+                for (String r : req.getResources()) {
+                    if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)) {
+                        rec.add(r);
+                        if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) falta.add(Manifest.permission.CAMERA);
+                    } else if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) {
+                        rec.add(r);
+                        if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) falta.add(Manifest.permission.RECORD_AUDIO);
+                    }
+                }
+                if (rec.isEmpty()) { req.deny(); return; }
+                if (!falta.isEmpty()) {
                     if (pedidoCamaraWeb != null) { try { pedidoCamaraWeb.deny(); } catch (Exception ignored) { } }
-                    pedidoCamaraWeb = req;
-                    requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAMERA_WEB);
+                    pedidoCamaraWeb = req; recursosWeb = rec.toArray(new String[0]);
+                    requestPermissions(falta.toArray(new String[0]), REQ_CAMERA_WEB);
                 } else {
-                    req.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+                    req.grant(rec.toArray(new String[0]));
                 }
             });
         }
@@ -668,8 +679,13 @@ public class MainActivity extends Activity {
         if (pedido == REQ_CAMERA_WEB) {
             PermissionRequest r = pedidoCamaraWeb; pedidoCamaraWeb = null;
             if (r != null) {
-                boolean ok = res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED;
-                try { if (ok) r.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE}); else r.deny(); } catch (Exception ignored) { }
+                // dá só o que o Android autorizou (ex.: só microfone → chamada só com voz)
+                java.util.ArrayList<String> dar = new java.util.ArrayList<>();
+                for (String rr : (recursosWeb == null ? new String[0] : recursosWeb)) {
+                    String perm = PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(rr) ? Manifest.permission.CAMERA : Manifest.permission.RECORD_AUDIO;
+                    if (Build.VERSION.SDK_INT < 23 || checkSelfPermission(perm) == PackageManager.PERMISSION_GRANTED) dar.add(rr);
+                }
+                try { if (!dar.isEmpty()) r.grant(dar.toArray(new String[0])); else r.deny(); } catch (Exception ignored) { }
             }
         } else if (pedido == REQ_CAMERA) {
             abrirEscolhaFicheiro();

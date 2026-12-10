@@ -1,8 +1,10 @@
 {
-  "versao": "2.9.301",
-  "data": "2026-12-04",
+  "versao": "2.9.302",
+  "data": "2026-12-10",
   "novidades": [
-    "Definições do Monitor mais rápidas: arrastar para cima e para baixo fica fluido"
+    "Videochamadas entre o Monitor e a Loja: cartão na aba Loja do Monitor e no Menu da Loja",
+    "Lista de produtos do Monitor abre na hora, mesmo com milhares de produtos",
+    "Leitor de códigos de barras: escolhe sempre o produto com o código exacto"
   ],
   "melhorias": [
     "Definições do Monitor: nova opção «Visitar o website»",

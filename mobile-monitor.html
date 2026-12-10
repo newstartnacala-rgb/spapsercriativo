@@ -90,9 +90,9 @@
   .seg-atual b{display:block;font-size:14.5px;color:var(--nv);word-break:break-all;}
   .seg-nota{font-size:12px;color:#94a3b8;text-align:center;margin-top:10px;}
 </style>
-<link rel="stylesheet" href="banca-tema.css?v=3.7.77">
-<script src="banca-tema.js?v=3.7.77" defer></script>
-<script src="app-android.js?v=3.7.77" defer></script>
+<link rel="stylesheet" href="banca-tema.css?v=3.7.78">
+<script src="banca-tema.js?v=3.7.78" defer></script>
+<script src="app-android.js?v=3.7.78" defer></script>
 </head>
 <body>
 <div id="carregando" class="carregar tc-banca">
@@ -642,14 +642,31 @@ async function confirmarEliminar(){
 }
 
 // ===== Stock: procurar ou ler o código de barras =====
+// produto da banca com este código (código de barras ou código interno)
+function bmProdutoPorCodigo(code){
+  const c=String(code||'').trim().toLowerCase(), d=c.replace(/\D/g,'');
+  if(!c) return null;
+  // 1) igual ao código de barras ou ao código interno
+  let p=produtos.find(x=>(x.codbarras||'').toLowerCase()===c || (x.codigo||'').toLowerCase()===c || (d && d.length>=6 && String(x.codbarras||'').replace(/\D/g,'')===d));
+  if(p) return p;
+  // 2) o mesmo código noutro formato — nunca «parecido»: EAN-13 vs UPC-A (um 0 à frente) ou guardado com 12 dígitos
+  //    sem o dígito de controlo (lido com 13)
+  const semZero=v=>(v.length===13&&v[0]==='0')?v.slice(1):v;
+  if(d && d.length>=12){
+    const dd=semZero(d);
+    p=produtos.find(x=>{ const b=String(x.codbarras||'').replace(/\D/g,''); if(b.length<12) return false;
+      return semZero(b)===dd || (b.length===12 && d.length===13 && d.startsWith(b)) || (d.length===12 && b.length===13 && b.startsWith(d)); });
+  }
+  return p||null;
+}
+function stockAplicarCodigo(code){
+  const p=bmProdutoPorCodigo(code), b=document.getElementById('busca-stock');
+  if(p){ if(b) b.value=''; renderProdutos(); gerirProduto(p.id); }
+  else { if(b) b.value=code; renderProdutos(); toast('Código não encontrado na banca: '+code,'erro'); }
+}
 function scanStock(){
   if(!window.bancaScanner){ toast('Leitor indisponível','erro'); return; }
-  bancaScanner(code=>{
-    const c=String(code||'').trim().toLowerCase(), d=c.replace(/\D/g,'');
-    const p=produtos.find(x=>(x.codbarras||'').toLowerCase()===c || (x.codigo||'').toLowerCase()===c || (d && (String(x.codbarras||'').replace(/\D/g,'')===d || String(x.codbarras||'').replace(/\D/g,'').slice(0,12)===d.slice(0,12))));
-    if(p){ document.getElementById('busca-stock').value=''; renderProdutos(); gerirProduto(p.id); }
-    else { document.getElementById('busca-stock').value=code; renderProdutos(); toast('Código não encontrado na banca: '+code,'erro'); }
-  });
+  bancaScanner(stockAplicarCodigo);
 }
 
 // ===== EDITAR PRODUTO: foto, nome, stock e preços =====
@@ -1074,16 +1091,16 @@ function renderInventario(){
     +'<button type="button" class="inv-bt hist" onclick="historicoInventario()">📚 Ver inventários anteriores</button>';
 }
 function invMudou(id,el){ el.value=el.value.replace(/[^\d]/g,''); if(el.value==='') delete _invCont[id]; else _invCont[id]=parseInt(el.value,10); el.closest('.inv-linha').classList.toggle('contado', el.value!==''); const g=document.getElementById('inv-guardar'); if(g) g.style.display='none'; }
+function invAplicarCodigo(code){
+  const p=bmProdutoPorCodigo(code);
+  const b=document.getElementById('inv-busca'); if(!b) return; b.value=p?p.nome:code; invFiltrar();
+  if(p){ const i=document.querySelector('.inv-linha[data-id="'+p.id+'"] .inv-q'); if(i) setTimeout(()=>{ i.focus(); i.select(); },250); }
+  else toast('Código não encontrado na banca: '+code,'erro');
+}
 function invFiltrar(){ const t=(document.getElementById('inv-busca').value||'').trim().toLowerCase(); document.querySelectorAll('#inv-lista .inv-linha').forEach(l=>{ l.style.display=!t||l.dataset.busca.includes(t)?'':'none'; }); }
 function invScan(){
   if(!window.bancaScanner){ toast('Leitor indisponível','erro'); return; }
-  bancaScanner(code=>{
-    const c=String(code||'').trim().toLowerCase(), d=c.replace(/\D/g,'');
-    const p=produtos.find(x=>(x.codbarras||'').toLowerCase()===c || (x.codigo||'').toLowerCase()===c || (d && String(x.codbarras||'').replace(/\D/g,'')===d));
-    const b=document.getElementById('inv-busca'); b.value=p?p.nome:code; invFiltrar();
-    if(p){ const i=document.querySelector('.inv-linha[data-id="'+p.id+'"] .inv-q'); if(i) setTimeout(()=>{ i.focus(); i.select(); },250); }
-    else toast('Código não encontrado na banca: '+code,'erro');
-  });
+  bancaScanner(invAplicarCodigo);
 }
 function _invCalcular(){
   const completa=!!(document.getElementById('inv-completa')||{}).checked;
@@ -1518,16 +1535,22 @@ let _despacho=[];
 function mDespacho(){
   _despacho=[];
   const html='<div style="font-size:13px;color:var(--suave);margin-bottom:10px;">Seleciona os produtos e as quantidades que estás a enviar à banca. No fim, envia tudo de uma vez. O balconista recebe e confirma ou rejeita.</div>'
-    +'<div class="campo"><input id="dsp-busca" type="text" placeholder="🔎 Procurar produto para adicionar…" oninput="dspFiltrar()" style="width:100%;"></div>'
+    +'<div class="campo barra-stock"><input id="dsp-busca" type="search" placeholder="🔎 Procurar produto ou código…" oninput="dspFiltrar()" autocomplete="off"><button type="button" onclick="dspScan()" aria-label="Ler código de barras">📷</button></div>'
     +'<div id="dsp-res" style="max-height:170px;overflow-y:auto;"></div>'
     +'<h4 style="margin-top:14px;">A enviar (<span id="dsp-n">0</span>)</h4><div id="dsp-lista"></div>';
   mostrarInfo('🚚 Enviar Despacho', html, '<button class="btn" onclick="dspEnviar()">🚚 Enviar despacho</button>');
   dspRenderLista();
 }
+function dspAplicarCodigo(code){
+  const p=bmProdutoPorCodigo(code), b=document.getElementById('dsp-busca');
+  if(p){ if(b) b.value=''; const r=document.getElementById('dsp-res'); if(r) r.innerHTML=''; dspAdd(p.id); }
+  else { if(b){ b.value=code; dspFiltrar(); } toast('Código não encontrado na banca: '+code,'erro'); }
+}
+function dspScan(){ if(!window.bancaScanner){ toast('Leitor indisponível','erro'); return; } bancaScanner(dspAplicarCodigo); }
 function dspFiltrar(){
   const termo=(document.getElementById('dsp-busca').value||'').trim().toLowerCase();
   const res=document.getElementById('dsp-res'); if(!termo){ res.innerHTML=''; return; }
-  const achados=produtos.filter(p=>(p.nome||'').toLowerCase().includes(termo)).slice(0,30);
+  const achados=produtos.filter(p=>(p.nome||'').toLowerCase().includes(termo) || (p.codbarras||'').toLowerCase().includes(termo) || (p.codigo||'').toLowerCase().includes(termo)).slice(0,30);
   res.innerHTML=achados.length? '<div class="cartao">'+achados.map(p=>'<div class="row" onclick="dspAdd(\''+p.id+'\')"><div class="in"><div class="nn">'+esc(p.nome)+'</div><div class="mt">stock '+(parseInt(p.stock)||0)+'</div></div><div class="vv" style="color:#16a34a;font-size:22px;">＋</div></div>').join('')+'</div>' : '<div class="vazio">Nenhum produto.</div>';
 }
 async function dspAdd(id){
@@ -1803,6 +1826,48 @@ async function mInstalar(){
 let toastT=null;
 function toast(msg,tipo){ const t=document.getElementById('toast'); t.textContent=msg; t.className='toast '+(tipo||''); t.style.display='block'; clearTimeout(toastT); toastT=setTimeout(()=>t.style.display='none',2200); }
 document.querySelectorAll('.folha-fundo').forEach(f=>{ f.addEventListener('click', e=>{ if(e.target===f) f.classList.remove('ativa'); }); });
+
+// ===== LEITOR DE CÓDIGO DE BARRAS FÍSICO (USB / Bluetooth) =====
+// O leitor «escreve» o código muito depressa e termina com Enter. Só actua nas pesquisas de produtos:
+//  • Stock (pesquisa ou ecrã aberto) → abre o produto lido  • Inventário → vai à linha do produto para contar
+//  • Enviar despacho → junta o produto ao despacho  • Campos de código (novo produto…) → o código fica escrito
+//  • Ecrã do código de acesso, janelas e outros campos → não faz nada de especial.
+(function(){
+  const RAPIDO=50; let buf='', ult=0, rapidos=0, campo=null, foto=null;
+  const hora=e=>{ const t=e&&e.timeStamp; return (t&&t>1e3&&t<1e11)?t:performance.now(); };
+  const ehCampo=el=>!!el && ((el.tagName==='INPUT' && !/button|checkbox|radio|submit|range|file|color|hidden/i.test(el.type||'text')) || el.tagName==='TEXTAREA') && !el.readOnly && !el.disabled;
+  const tela=t=>{ const el=document.getElementById('tela-'+t); return !!(el && el.classList.contains('ativa')); };
+  const folhaAberta=()=>!!document.querySelector('.folha-fundo.ativa, #bj-fundo, #bm-pin, #spap-leitor');
+  function tratar(code, alvo){
+    if(document.getElementById('bm-pin')) return false;
+    const id=alvo&&alvo.id;
+    if(id==='dsp-busca'){ dspAplicarCodigo(code); return true; }
+    if(id==='inv-busca' || (!alvo && tela('inventario') && !folhaAberta())){ invAplicarCodigo(code); return true; }
+    if(id==='busca-stock' || (!alvo && tela('produtos') && !folhaAberta())){ stockAplicarCodigo(code); return true; }
+    if(alvo) return false;                       // outro campo (ex.: código de barras do produto novo): fica escrito
+    if(folhaAberta()) return false;
+    mostrarTela('produtos'); stockAplicarCodigo(code); return true;   // sem campo activo: vai ao Stock e abre o produto
+  }
+  window.__bmLeitorTratar=tratar;
+  document.addEventListener('keydown',function(e){
+    if(e.ctrlKey||e.altKey||e.metaKey) return;
+    const agora=hora(e), dt=agora-ult;
+    if(e.key==='Enter'){
+      const leitor=buf.length>=4 && rapidos>=Math.max(3,buf.length-2) && dt<250;
+      const code=buf.trim(), alvo=campo, f=foto; buf=''; rapidos=0; ult=0; campo=null; foto=null;
+      if(!leitor) return;
+      // desfaz o que o leitor escreveu na pesquisa: quem trata do código é a função certa
+      if(alvo && f!=null && (alvo.id==='busca-stock'||alvo.id==='inv-busca'||alvo.id==='dsp-busca')){ try{ alvo.value=f; }catch(er){} }
+      if(tratar(code, alvo)){ e.preventDefault(); e.stopImmediatePropagation(); try{ if(alvo) alvo.blur(); }catch(er){} }
+      return;
+    }
+    if(!e.key || e.key.length!==1) return;
+    // tolera uma pausa curta a meio de uma rajada já reconhecida (telemóvel ocupado / leitor Bluetooth)
+    const rapido=ult && (dt<RAPIDO || (buf.length>=3 && rapidos>=buf.length-1 && dt<120)); ult=agora;
+    if(rapido){ buf+=e.key; rapidos++; }
+    else { buf=e.key; rapidos=0; const ae=document.activeElement; campo=ehCampo(ae)?ae:null; foto=campo?campo.value:null; }
+  },true);
+})();
 </script>
 <script src="spap-rolagem.js?v=2"></script>
 <script src="spap-teclado.js?v=2"></script>

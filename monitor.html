@@ -23,7 +23,8 @@ if (!Element.prototype.matches) { Element.prototype.matches = Element.prototype.
 <script src="supabase-js-2.84.0.js"></script>
 <script>if (typeof supabase === "undefined") document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.84.0/dist/umd/supabase.js"><\/script>');</script>
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="spap-leitor.js?v=2.9.301"></script>
+<script src="spap-leitor.js?v=2.9.302"></script>
+<script src="spap-video.js?v=1"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js"></script>
 <style>
   :root {
@@ -114,6 +115,8 @@ if (!Element.prototype.matches) { Element.prototype.matches = Element.prototype.
   .store-header { padding:16px 16px 8px; }
   .store-header h2 { font-size:18px; font-weight:bold; color:#1a202c; }
   .grade-gestao { display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:12px; padding:8px 16px; }
+  #svc-cartao-monitor { margin:6px 16px 4px; } #svc-cartao-monitor:empty { display:none; }
+  @media (min-width:900px) { #svc-cartao-monitor { margin:18px 30px 0; } }
   .card-gestao { background:white; border-radius:12px; padding:14px 8px; text-align:center; box-shadow:0 1px 4px rgba(0,0,0,0.06); cursor:pointer; transition:transform 0.15s; }
   .card-gestao:active { transform:scale(0.95); }
   .card-gestao-icon { width:44px; height:44px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:20px; margin:0 auto 8px; }
@@ -676,6 +679,7 @@ if (!Element.prototype.matches) { Element.prototype.matches = Element.prototype.
   #overlay-visao-geral .vg-fbtn.ativo { background:var(--az-grad) !important; color:#fff !important; border-color:transparent !important; box-shadow:0 8px 18px rgba(13,95,240,.32); }
   #lista-produtos-painel .prod-item { cursor:pointer; position:relative; -webkit-tap-highlight-color:transparent; user-select:none; transition:transform .12s, border-color .15s, background .15s, box-shadow .15s; }
   #lista-produtos-painel .prod-item:active { transform:scale(.985); }
+  #lista-produtos-painel .pp-mais { text-align:center; color:#64748b; font-size:13px; font-weight:600; padding:14px; }
   #lista-produtos-painel .prod-item .prod-info { min-width:0; flex:1; }
   #lista-produtos-painel .prod-marca { width:24px; height:24px; border-radius:50%; border:2px solid #cbd5e1; background:#fff; flex:none; display:flex; align-items:center; justify-content:center; color:#fff; font-size:14px; font-weight:900; transition:all .15s; }
   #lista-produtos-painel .prod-item.sel { border-color:#2563eb !important; background:#eff6ff; box-shadow:0 0 0 2px rgba(37,99,235,.25), 0 6px 16px rgba(29,85,190,.12); }
@@ -1130,7 +1134,7 @@ html.escuro #gc-modal{filter:invert(1) hue-rotate(180deg);}
   }
   try{ if(localStorage.getItem('monitor_escuro')==='1') document.documentElement.classList.add('escuro'); }catch(e){}
 </script>
-<script src="app-android.js?v=2.9.301" defer></script>
+<script src="app-android.js?v=2.9.302" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:wght@700;800&family=Cinzel:wght@700;800;900&family=Montserrat:wght@600;700&display=swap" rel="stylesheet">
 </head>
@@ -1330,6 +1334,7 @@ html.escuro #gc-modal{filter:invert(1) hue-rotate(180deg);}
       <button id="btn-personalizar-gestao" onclick="togglePersonalizarGestao()">✏️ Personalizar</button>
     </div>
 
+    <div id="svc-cartao-monitor" class="svc-lugar"></div>
     <div class="grade-gestao">
       <div class="card-gestao" onclick="abrirSubPainel('painel-relatorios')"><div class="card-gestao-icon" style="--glow:#ffd9d9"><img src="icons3d/chartup.png" alt=""></div><div class="card-gestao-nome">Relatório</div></div>
       <div class="card-gestao" onclick="abrirRelatorioAvancado()"><div class="card-gestao-icon" style="--glow:#ffe6cc"><img src="icons3d/barchart.png" alt=""></div><div class="card-gestao-nome">Relatório+ (rentáveis)</div></div>
@@ -2076,6 +2081,17 @@ async function iniciarMonitor() {
   try { if (window.spapFotos && lojaId && !(isSuperAdmin && modoGeral)) spapFotos.migrarDepois(lojaId, 20000); } catch (e) {}
 }
 
+// ===== VIDEOCHAMADAS com a Loja (spap-video.js) — só sinais pelo Realtime, sem base de dados =====
+function _vcSync() {
+  try {
+    if (!window.spapVideo || !sessao || !sessao.user || !lojaId || (isSuperAdmin && modoGeral)) { const e = document.getElementById('svc-cartao-monitor'); if (e) { e.innerHTML = ''; e.className = 'svc-lugar'; delete e.dataset.ok; } return; }
+    const dono = spapVideo.dono((todosMemb || []).filter(m => m.loja_id === lojaId)) || sessao.user.id;
+    spapVideo.iniciar({ lojaId: lojaId, userId: dono, papel: 'monitor', nome: 'Dono', nomeLoja: nomeLoja });
+    const el = document.getElementById('svc-cartao-monitor');
+    if (el && !el.dataset.ok) { el.dataset.ok = '1'; spapVideo.cartao(el); }
+  } catch (e) {}
+}
+
 // ===== VENDAS EM TEMPO REAL =====
 // 1) Supabase Realtime: avisa no próprio segundo em que a venda entra no servidor.
 // 2) Vigia leve a cada 3 s (só lê o ID da última venda) — funciona sempre, mesmo sem Realtime.
@@ -2537,7 +2553,7 @@ function mostrarLojaEmCache() {
 }
 // só registos das lojas normais (no modo «Todas as Lojas» do Super Admin)
 function _soLojas(lista) { const ok = new Set((todasLojas || []).map(l => String(l.id))); return (lista || []).filter(x => ok.has(String(x.loja_id))); }
-// ===== TRÁFEGO MÍNIMO (v2.9.301) =====
+// ===== TRÁFEGO MÍNIMO (v2.9.302) =====
 // Vendas: o histórico fica guardado no aparelho e, de cada vez, só se pedem as vendas NOVAS (as vendas nunca
 // mudam depois de gravadas). De 5 em 5 min uma verificação leve (só uma contagem) confirma que nada falta.
 // Produtos: só texto + URL da foto e, depois da 1.ª vez, só o que mudou (com o SQL v2.9.296; sem ele, como antes).
@@ -2651,6 +2667,7 @@ async function carregarTudo() {
   }
   todosProdutos = r2.data || [];
   todosMemb = r3.data || [];
+  _vcSync();
   // «Todas as Lojas»: só as lojas normais (as vendas das bancas não entram)
   if (geral) { todasVendas = _soLojas(todasVendas); todosProdutos = _soLojas(todosProdutos); todosMemb = _soLojas(todosMemb); }
 
@@ -3229,6 +3246,43 @@ function filtrarProdutosPainel() {
   renderProdutosSubPainel();
 }
 
+const _PP_PASSO = 120;
+let _ppLista = [], _ppMostrados = 0;
+function _ppItem(p) {
+  const s = p.stock;
+  const cls = s < 0 ? 'sb-zero' : s === 0 ? 'sb-zero' : s <= 5 ? 'sb-baixo' : 'sb-ok';
+  const stxt = s < 0 ? 'Negativo' : s === 0 ? 'Esgotado' : s <= 5 ? 'Baixo: '+s : s;
+  const marcado = _prodSel.has(String(p.id));
+  const img = p.imagem ? String(p.imagem).replace(/'/g, '%27').replace(/"/g, '%22') : '';
+  return `<div class="prod-item${marcado?' sel':''}" data-id="${_escNota(p.id)}" onclick="prodToggleSel('${String(p.id).replace(/'/g, '')}')">
+      <span class="prod-marca"></span>
+      ${img ? `<img class="prod-img" src="${img}" loading="lazy" decoding="async" onclick="event.stopPropagation();abrirImagemGrande('${img}')" style="cursor:zoom-in" onerror="this.style.display='none'">` : '<div class="prod-img" style="display:flex;align-items:center;justify-content:center;font-size:20px">📦</div>'}
+      <div class="prod-info"><div class="prod-nome">${_escNota(p.nome)}</div><div class="prod-cat">${_escNota(p.categoria)}${p.subcategoria?' › '+_escNota(p.subcategoria):''} · ${_escNota(p.codigo||'—')}</div></div>
+      <div style="text-align:right">
+        <div class="prod-preco">MT ${(parseFloat(p.preco)||0).toFixed(2)}</div>
+        <span class="prod-stock-badge ${cls}">${stxt}</span>
+      </div>
+    </div>`;
+}
+function _ppMais() {
+  const marca = document.getElementById('pp-mais'); if (!marca) return;
+  const ate = Math.min(_ppLista.length, _ppMostrados + _PP_PASSO);
+  marca.insertAdjacentHTML('beforebegin', _ppLista.slice(_ppMostrados, ate).map(_ppItem).join(''));
+  _ppMostrados = ate;
+  if (_ppMostrados >= _ppLista.length) marca.remove();
+  else marca.textContent = 'A mostrar ' + _ppMostrados + ' de ' + _ppLista.length + '…';
+}
+// junta o bloco seguinte quando o fim da lista se aproxima do ecrã (vale para qualquer contentor com rolagem)
+function _ppPerto() { const m = document.getElementById('pp-mais'); if (!m) return false; const r = m.getBoundingClientRect(); return r.height > 0 && r.top < innerHeight + 700; }
+let _ppRaf = 0;
+function _ppVigiar() {
+  if (!document.getElementById('pp-mais')) return;
+  if (!_ppVigiar._ligado) {
+    _ppVigiar._ligado = true;
+    document.addEventListener('scroll', () => { if (_ppRaf || !document.getElementById('pp-mais')) return; _ppRaf = requestAnimationFrame(() => { _ppRaf = 0; let n = 0; while (_ppPerto() && n++ < 4) _ppMais(); }); }, true);
+  }
+  requestAnimationFrame(() => { let n = 0; while (_ppPerto() && n++ < 2) _ppMais(); });
+}
 function renderProdutosSubPainel() {
   const div = document.getElementById('lista-produtos-painel');
 
@@ -3255,21 +3309,12 @@ function renderProdutosSubPainel() {
   const listaProd = termo
     ? todosProdutos.filter(p => (p.nome||'').toLowerCase().includes(termo) || (p.codigo||'').toLowerCase().includes(termo) || (p.codbarras||'').toLowerCase().includes(termo))
     : todosProdutos;
-  div.innerHTML = htmlPend + (listaProd.length===0 ? '<div style="text-align:center;color:#94a3b8;padding:20px;font-size:13px;">Nenhum produto encontrado para "'+termo+'"</div>' : listaProd.map(p => {
-    const s = p.stock;
-    const cls = s < 0 ? 'sb-zero' : s === 0 ? 'sb-zero' : s <= 5 ? 'sb-baixo' : 'sb-ok';
-    const stxt = s < 0 ? 'Negativo' : s === 0 ? 'Esgotado' : s <= 5 ? 'Baixo: '+s : s;
-    const marcado = _prodSel.has(String(p.id));
-    return `<div class="prod-item${marcado?' sel':''}" data-id="${p.id}" onclick="prodToggleSel('${p.id}')">
-      <span class="prod-marca"></span>
-      ${p.imagem ? `<img class="prod-img" src="${p.imagem}" onclick="event.stopPropagation();abrirImagemGrande('${p.imagem}')" style="cursor:zoom-in" onerror="this.style.display='none'">` : '<div class="prod-img" style="display:flex;align-items:center;justify-content:center;font-size:20px">📦</div>'}
-      <div class="prod-info"><div class="prod-nome">${p.nome}</div><div class="prod-cat">${p.categoria}${p.subcategoria?' › '+p.subcategoria:''} · ${p.codigo||'—'}</div></div>
-      <div style="text-align:right">
-        <div class="prod-preco">MT ${parseFloat(p.preco).toFixed(2)}</div>
-        <span class="prod-stock-badge ${cls}">${stxt}</span>
-      </div>
-    </div>`;
-  }).join(''));
+  // Lista em blocos: mostra logo os primeiros e junta os seguintes à medida que se desce (abre na hora mesmo com milhares de produtos)
+  _ppLista = listaProd; _ppMostrados = Math.min(_PP_PASSO, listaProd.length);
+  div.innerHTML = htmlPend + (listaProd.length === 0
+    ? '<div style="text-align:center;color:#94a3b8;padding:20px;font-size:13px;">Nenhum produto encontrado para "' + _escNota(termo) + '"</div>'
+    : listaProd.slice(0, _ppMostrados).map(_ppItem).join('') + (_ppMostrados < listaProd.length ? '<div id="pp-mais" class="pp-mais">A mostrar ' + _ppMostrados + ' de ' + listaProd.length + '…</div>' : ''));
+  _ppVigiar();
   prodSelBarra();
 }
 
@@ -6487,7 +6532,7 @@ async function verificarAppAuto() {
   } catch (e) {}
 }
 // ===== AUTO-ATUALIZACAO (deteta nova versao no deploy) =====
-const MONITOR_VERSAO = '2.9.301';
+const MONITOR_VERSAO = '2.9.302';
 async function verificarAtualizacaoMonitor() {
   try {
     const res = await fetch('version.json?nocache=' + Date.now(), { cache: 'no-store' });
