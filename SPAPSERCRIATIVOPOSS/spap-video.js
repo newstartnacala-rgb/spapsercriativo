@@ -14,6 +14,7 @@
   var TOQUE_MAX = 45000;          // sem resposta em 45 s → «Não atendeu»
   var cfg = null, canal = null, topico = '', meuId = '', presentes = {}, cartoes = [], ouvintes = [], iceExtra = null, aLigar = false;
   var ch = null;                  // chamada em curso
+  var cidsFeitos = {};            // chamadas já tratadas aqui (o toque repetido não volta a tocar)
   try { meuId = sessionStorage.getItem('spap_vc_id') || ''; } catch (e) {}
   if (!meuId) { meuId = 'd' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); try { sessionStorage.setItem('spap_vc_id', meuId); } catch (e) {} }
 
@@ -93,6 +94,15 @@
     + '@keyframes svcAlerta{0%,100%{box-shadow:0 0 0 3px #22c55e,0 18px 40px rgba(0,0,0,.45)}50%{box-shadow:0 0 0 7px rgba(34,197,94,.45),0 18px 40px rgba(0,0,0,.45)}}'
     + '@keyframes svcPulso{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}'
     + '@keyframes svcBat{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}'
+    // partilha de ecrã, som, mensagens de rede
+    + '#svc.a-partilhar #svc-loc{transform:none;object-fit:contain;aspect-ratio:16/10;width:min(34vw,240px);background:#0b1220}'
+    + '#svc .svc-tag{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 74px);transform:translateX(-50%);z-index:4;background:rgba(2,6,23,.78);padding:7px 14px;border-radius:999px;font-size:13px;font-weight:700;white-space:nowrap;display:none}'
+    + '#svc.ecra-remoto .svc-tag.t-ecra,#svc.a-partilhar .svc-tag.t-part{display:block}'
+    + '#svc.mini .svc-tag{top:6px;font-size:11px;padding:4px 10px}'
+    + '#svc .svc-som{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;border:0;border-radius:999px;padding:12px 18px;font:inherit;font-size:14px;font-weight:800;color:#0f172a;background:#fff;box-shadow:0 10px 26px rgba(0,0,0,.4);cursor:pointer}'
+    + '#svc .svc-bt.part{background:#2563eb}'
+    + '#svc .svc-cs.aviso{color:#fde68a;max-width:420px;line-height:1.45}'
+    + '#svc.mini .svc-barra{gap:6px;flex-wrap:wrap} #svc.mini .svc-bt{width:36px;height:36px}'
     + 'html.escuro #svc,html.escuro .svc-card{filter:invert(1) hue-rotate(180deg)} html.escuro #svc video{filter:none}';
   function estilo() { if (document.getElementById('svc-css')) return; var s = document.createElement('style'); s.id = 'svc-css'; s.textContent = CSS; (document.head || document.documentElement).appendChild(s); }
 
@@ -102,6 +112,10 @@
     mic: '<svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1a7 7 0 0 0 6-6.9h-2z"/></svg>',
     micOff: '<svg viewBox="0 0 24 24"><path d="M19 11h-2c0 .9-.2 1.7-.6 2.4l1.5 1.5c.7-1.1 1.1-2.5 1.1-3.9zm-4 .2V5a3 3 0 0 0-5.9-.7L15 10.2zM4.3 3 3 4.3l6 6V11a3 3 0 0 0 4.5 2.6l1.6 1.6A5 5 0 0 1 7 11H5a7 7 0 0 0 6 6.9V21h2v-3.1c.9-.1 1.8-.4 2.6-.9l4.1 4.1 1.3-1.3L4.3 3z"/></svg>',
     tel: '<svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.2c1.1.4 2.3.6 3.6.6a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.3.2 2.5.6 3.6a1 1 0 0 1-.3 1l-2.2 2.2z"/></svg>',
+    alto: '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>',
+    altoOff: '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.6 3 2.7-2.7-1.4-1.4-2.7 2.7-2.7-2.7-1.4 1.4 2.7 2.7-2.7 2.7 1.4 1.4 2.7-2.7 2.7 2.7 1.4-1.4-2.7-2.7z"/></svg>',
+    ecra: '<svg viewBox="0 0 24 24"><path d="M20 3H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h6v2H8v2h8v-2h-2v-2h6a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 13H4V5h16v11zm-8-9-4 4h3v3h2v-3h3l-4-4z"/></svg>',
+    ecraOff: '<svg viewBox="0 0 24 24"><path d="M20 3H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h6v2H8v2h8v-2h-2v-2h6a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 13H4V5h16v11zM9 8h6v6H9z"/></svg>',
     virar: '<svg viewBox="0 0 24 24"><path d="M20 5h-3.2L15 3H9L7.2 5H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm-8 13a5 5 0 0 1-4.9-4H5l2.7-2.7L10.4 14H8.2a3.9 3.9 0 0 0 6.5 1.8l.8.8A5 5 0 0 1 12 18zm4.3-4.3L13.6 11h2.2a3.9 3.9 0 0 0-6.5-1.8l-.8-.8A5 5 0 0 1 16.9 11H19l-2.7 2.7z"/></svg>'
   };
 
@@ -183,7 +197,8 @@
     d.innerHTML = '<div class="svc-palco"><video id="svc-rem" autoplay playsinline></video><video id="svc-loc" autoplay playsinline muted></video>'
       + '<div class="svc-info"><img src="ssteam-logo.png" alt=""><div><div class="svc-nome"></div><div class="svc-est"></div></div><button type="button" class="svc-min" title="Minimizar" aria-label="Minimizar">▾</button></div>'
       + '<div class="svc-centro"><div class="svc-av"><img src="ssteam-logo.png" alt=""></div><div class="svc-ct"></div><div class="svc-cs"></div></div>'
-      + '<div class="svc-sinal">A religar…</div><button type="button" class="svc-maxi" title="Abrir" aria-label="Abrir">⤢</button></div>'
+      + '<div class="svc-sinal">A religar…</div><button type="button" class="svc-maxi" title="Abrir" aria-label="Abrir">⤢</button>'
+      + '<div class="svc-tag t-ecra">🖥 A ver o ecrã partilhado</div><div class="svc-tag t-part">🖥 A partilhar o seu ecrã</div></div>'
       + '<div class="svc-barra"></div>';
     if (cfg && cfg.compacto) d.classList.add('mini', 'compacto');
     document.body.appendChild(d);
@@ -203,19 +218,36 @@
     var d = ecra(), b = d.querySelector('.svc-barra');
     if (tipo === 'toca') b.innerHTML = botao('desl', IC.tel, 'Recusar', 'recusar') + botao('atender', IC.tel, 'Atender', 'atender');
     else if (tipo === 'chama') b.innerHTML = botao('desl', IC.tel, 'Cancelar', 'desligar');
-    else b.innerHTML = botao('', IC.mic, 'Microfone', 'mic') + botao('', IC.cam, 'Câmara', 'cam') + (multiCam ? botao('', IC.virar, 'Virar', 'virar') : '') + botao('desl', IC.tel, 'Desligar', 'desligar');
+    else {
+      var alto = !ch || ch.alto !== false, part = !!(ch && ch.ecra);
+      b.innerHTML = botao('', IC.mic, 'Microfone', 'mic') + botao('', IC.cam, 'Câmara', 'cam') + (multiCam ? botao('', IC.virar, 'Virar', 'virar') : '')
+        + botao(alto ? '' : 'off', alto ? IC.alto : IC.altoOff, 'Altifalante', 'alto')
+        + (podeEcra() ? botao(part ? 'part' : '', part ? IC.ecraOff : IC.ecra, part ? 'Parar ecrã' : 'Partilhar ecrã', 'ecra') : '')
+        + botao('desl', IC.tel, 'Desligar', 'desligar');
+      // os botões de microfone/câmara mantêm o estado ao redesenhar a barra
+      if (ch && ch.local) {
+        var at = ch.local.getAudioTracks()[0], vt = ch.local.getVideoTracks()[0];
+        var bm = b.querySelector('[data-a="mic"]'); if (bm && at && !at.enabled) { bm.classList.add('off'); bm.innerHTML = IC.micOff; }
+        var bc = b.querySelector('[data-a="cam"]'); if (bc && vt && !vt.enabled) { bc.classList.add('off'); bc.innerHTML = IC.camOff; }
+      }
+    }
     b.querySelectorAll('[data-a]').forEach(function (x) { x.onclick = function (e) { e.stopPropagation(); acao(x.getAttribute('data-a'), x); }; });
     b.querySelectorAll('.svc-rot').forEach(function (r) { r.querySelector('small').style.display = 'block'; });
   }
   function textos(t, s, cl) {
     var d = ecra();
     d.querySelector('.svc-nome').textContent = ch ? ch.nomeOutro : nomeOutro();
-    d.querySelector('.svc-est').textContent = s || '';
+    d.querySelector('.svc-est').textContent = cl === 'aviso' ? '' : (s || '');
     d.querySelector('.svc-ct').textContent = t || '';
-    d.querySelector('.svc-cs').textContent = s || '';
-    d.classList.remove('toca', 'chama', 'ligado'); if (cl) d.classList.add(cl);
+    var cs = d.querySelector('.svc-cs'); cs.textContent = s || ''; cs.classList.toggle('aviso', cl === 'aviso');
+    d.classList.remove('toca', 'chama', 'ligado'); if (cl && cl !== 'aviso') d.classList.add(cl);
   }
-  function fecharEcra(msg) { var d = document.getElementById('svc'); if (d) { if (msg) { textos(msg, '', ''); d.querySelector('.svc-barra').innerHTML = ''; setTimeout(function () { var x = document.getElementById('svc'); if (x && !ch) x.remove(); }, 1800); } else d.remove(); } }
+  function fecharEcra(msg, sub) {
+    var d = document.getElementById('svc'); if (!d) return;
+    if (!msg) { d.remove(); return; }
+    textos(msg, sub || '', sub ? 'aviso' : ''); d.querySelector('.svc-barra').innerHTML = '';
+    setTimeout(function () { var x = document.getElementById('svc'); if (x && !ch) x.remove(); }, sub ? 7000 : 1800);
+  }
 
   function acao(a, el) {
     if (a === 'atender') return atender();
@@ -225,6 +257,70 @@
     if (a === 'mic') { var at = ch.local.getAudioTracks()[0]; if (at) { at.enabled = !at.enabled; el.classList.toggle('off', !at.enabled); el.innerHTML = at.enabled ? IC.mic : IC.micOff; } }
     if (a === 'cam') { var vt = ch.local.getVideoTracks()[0]; if (vt) { vt.enabled = !vt.enabled; el.classList.toggle('off', !vt.enabled); el.innerHTML = vt.enabled ? IC.cam : IC.camOff; ecra().classList.toggle('sem-cam', !vt.enabled); } }
     if (a === 'virar') virarCamara();
+    if (a === 'alto') { ch.alto = ch.alto === false; aplicarAlto(); barra('ligado'); }
+    if (a === 'ecra') { if (ch.ecra) pararEcra(); else partilharEcra(); }
+  }
+
+  // ---------- altifalante ----------
+  // Android: som pelo altifalante (alto) ou pelo auscultador (ao ouvido). Computador: liga/desliga o som da outra pessoa.
+  function aplicarAlto() {
+    if (!ch) return;
+    var alto = ch.alto !== false;
+    try { if (window.SPAPNative && SPAPNative.altifalante) { SPAPNative.altifalante(alto); return; } } catch (e) {}
+    var v = document.getElementById('svc-rem'); if (v) { v.muted = !alto; if (alto) tocarRemoto(v); }
+  }
+
+  // ---------- partilhar o ecrã (Loja, no computador) ----------
+  function podeEcra() {
+    return !!(cfg && cfg.papel === 'loja' && navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia && !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent));
+  }
+  function senderVideo() {
+    if (!ch || !ch.pc || !ch.pc.getTransceivers) return null;
+    var l = ch.pc.getTransceivers().filter(function (t) { return t.mid != null && t.receiver && t.receiver.track && t.receiver.track.kind === 'video' && !t.stopped; });
+    return l[0] ? l[0].sender : null;
+  }
+  function partilharEcra() {
+    if (!ch || ch.estado !== 'ligado' || !podeEcra()) return;
+    navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 12, max: 15 }, width: { max: 1920 }, height: { max: 1080 } }, audio: false }).then(function (s) {
+      var tr = s.getVideoTracks()[0], snd = senderVideo();
+      if (!ch || !tr || !snd) { s.getTracks().forEach(function (t) { t.stop(); }); if (ch) aviso('Não foi possível partilhar o ecrã nesta chamada.', true); return; }
+      try { tr.contentHint = 'detail'; } catch (e) {}
+      return snd.replaceTrack(tr).then(function () {
+        ch.ecra = s; tr.onended = pararEcra;
+        var v = document.getElementById('svc-loc'); if (v) { v.srcObject = s; tocarVideo(v); }
+        var d = ecra(); d.classList.add('a-partilhar', 'com-loc'); d.classList.remove('sem-cam');
+        enviar({ t: 'ecra', cid: ch.cid, para: ch.outro, on: true });
+        barra('ligado'); aviso('🖥 A partilhar o ecrã com o ' + (ch.nomeOutro || 'Monitor'));
+      });
+    }).catch(function (e) { if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') aviso('Não foi possível partilhar o ecrã.', true); });
+  }
+  function pararEcra() {
+    if (!ch || !ch.ecra) return;
+    var s = ch.ecra; ch.ecra = null;
+    try { s.getTracks().forEach(function (t) { t.onended = null; t.stop(); }); } catch (e) {}
+    var cam = ch.local && ch.local.getVideoTracks()[0], snd = senderVideo();
+    if (snd) snd.replaceTrack(cam || null).catch(function () {});
+    var d = ecra(); d.classList.remove('a-partilhar');
+    var v = document.getElementById('svc-loc'); if (v) { v.srcObject = ch.local || null; d.classList.toggle('sem-cam', !cam || !cam.enabled); }
+    enviar({ t: 'ecra', cid: ch.cid, para: ch.outro, on: false });
+    barra('ligado');
+  }
+
+  // ---------- vídeo da outra pessoa: toca sempre ----------
+  // Se o aparelho bloquear o som automático, o vídeo começa sem som e aparece «Toque para ouvir».
+  function tocarRemoto(v) {
+    try {
+      var pr = v.play();
+      if (pr && pr.catch) pr.catch(function (er) {
+        // só quando o aparelho bloqueia o som automático (não quando a chamada acabou ou o vídeo mudou)
+        if (!ch || !er || er.name !== 'NotAllowedError' || v.srcObject == null) return;
+        v.muted = true; try { v.play().catch(function () {}); } catch (e) {}
+        var d = ecra(); if (d.querySelector('.svc-som')) return;
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'svc-som'; b.textContent = '🔊 Toque para ouvir';
+        b.onclick = function (e) { e.stopPropagation(); v.muted = !(ch && ch.alto === false) ? false : true; try { v.play(); } catch (x) {} b.remove(); };
+        d.querySelector('.svc-palco').appendChild(b);
+      });
+    } catch (e) {}
   }
 
   // ---------- media ----------
@@ -253,25 +349,72 @@
       ecra().classList.toggle('cam-tras', !ch.frente);
     }).catch(function () { ch.frente = !ch.frente; aviso('Não foi possível trocar de câmara.', true); });
   }
+  // Servidor de retransmissão (TURN), definido pelo Super Admin no Painel (config_global «video_turn»).
+  // Sem ele, aparelhos em dados móveis (4G) muitas vezes não conseguem ligar o vídeo directamente.
+  // Aceita: chave da Metered/Open Relay ({"apiKey":"…","app":"…"}), um endereço https que devolve a lista,
+  // ou a lista de servidores em JSON ([{"urls":"turn:…","username":"…","credential":"…"}]).
+  var iceQuando = 0;
+  function lerTurn(v) {
+    try {
+      if (typeof v === 'string') { var t = v.trim(); if (!t) return Promise.resolve([]); v = /^https?:\/\//i.test(t) ? { url: t } : JSON.parse(t); }
+    } catch (e) { return Promise.resolve([]); }
+    if (Array.isArray(v)) return Promise.resolve(v.filter(function (x) { return x && x.urls; }));
+    if (v && v.iceServers) return Promise.resolve(v.iceServers);
+    if (v && (v.url || v.apiKey)) {
+      var url = v.url || ('https://' + (v.app || 'openrelayproject') + '.metered.live/api/v1/turn/credentials?apiKey=' + encodeURIComponent(v.apiKey));
+      return fetch(url, { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : []; })
+        .then(function (l) { return Array.isArray(l) ? l : ((l && l.iceServers) || []); }).catch(function () { return []; });
+    }
+    return Promise.resolve([]);
+  }
   function servidoresIce() {
-    if (iceExtra) return Promise.resolve(ICE_PADRAO.concat(iceExtra));
+    if (iceExtra && iceExtra.length && Date.now() - iceQuando < 10 * 60 * 1000) return Promise.resolve(ICE_PADRAO.concat(iceExtra));
     var c = cliente(); if (!c) return Promise.resolve(ICE_PADRAO);
-    // servidores de retransmissão (TURN) opcionais, definidos pelo Super Admin: lidos só quando há chamada
-    return Promise.resolve(c.from('config_global').select('valor').eq('chave', 'video_turn').maybeSingle()).then(function (r) {
-      var v = r && r.data && r.data.valor; try { if (typeof v === 'string') v = JSON.parse(v); } catch (e) { v = null; }
-      iceExtra = Array.isArray(v) ? v : []; return ICE_PADRAO.concat(iceExtra);
-    }, function () { iceExtra = []; return ICE_PADRAO; });
+    return Promise.resolve(c.from('config_global').select('valor').eq('chave', 'video_turn').maybeSingle())
+      .then(function (r) { return lerTurn(r && r.data && r.data.valor); })
+      .then(function (l) { iceExtra = l || []; iceQuando = Date.now(); return ICE_PADRAO.concat(iceExtra); }, function () { return ICE_PADRAO; });
+  }
+  // Painel Admin: confirma que o servidor de retransmissão responde (procura caminhos «relay»)
+  function testarTurn(valor) {
+    return lerTurn(valor).then(function (l) {
+      if (!l.length) return { ok: false, servidores: 0, relay: 0, msg: 'Não foi possível obter servidores (chave ou endereço errado?)' };
+      return new Promise(function (ok) {
+        var pc, relay = 0, fim = false;
+        function acabar() { if (fim) return; fim = true; try { pc.close(); } catch (e) {} ok({ ok: relay > 0, servidores: l.length, relay: relay, msg: relay > 0 ? 'Servidor de vídeo a funcionar' : 'Os servidores não responderam (credenciais erradas ou rede bloqueada)' }); }
+        try {
+          pc = new RTCPeerConnection({ iceServers: l, iceTransportPolicy: 'relay' });
+          pc.createDataChannel('t');
+          pc.onicecandidate = function (e) { if (!e.candidate) return acabar(); if (/ typ relay/.test(e.candidate.candidate || '')) { relay++; if (relay >= 1) setTimeout(acabar, 400); } };
+          pc.createOffer().then(function (o) { return pc.setLocalDescription(o); }).catch(acabar);
+          setTimeout(acabar, 9000);
+        } catch (e) { acabar(); }
+      });
+    });
   }
   function criarPc() {
     return servidoresIce().then(function (ice) {
       var pc = new RTCPeerConnection({ iceServers: ice, bundlePolicy: 'max-bundle' });
       ch.pc = pc; ch.iceFila = [];
       if (ch.local) ch.local.getTracks().forEach(function (t) { pc.addTrack(t, ch.local); });
-      pc.onicecandidate = function (e) { if (e.candidate) enviar({ t: 'ice', cid: ch.cid, para: ch.outro, c: e.candidate.toJSON ? e.candidate.toJSON() : e.candidate }); };
+      // quem liga sem câmara reserva já o canal de vídeo (para receber vídeo e poder partilhar o ecrã depois)
+      if (ch.souQuemLiga && (!ch.local || !ch.local.getVideoTracks().length)) { try { pc.addTransceiver('video', { direction: 'sendrecv' }); } catch (e) {} }
+      ch.cands = [];
+      pc.onicecandidate = function (e) {
+        if (!ch || ch.pc !== pc) return;
+        if (e.candidate) {
+          var c = e.candidate.toJSON ? e.candidate.toJSON() : e.candidate;
+          if (/ typ relay/.test(c.candidate || '')) ch.relayLocal = true;
+          ch.cands.push(c);
+          enviar({ t: 'ice', cid: ch.cid, para: ch.outro, c: c });
+        } else if (ch.cands.length) {
+          // recolha terminada: manda tudo de uma vez (cobre mensagens que se tenham perdido pelo caminho)
+          enviar({ t: 'cands', cid: ch.cid, para: ch.outro, l: ch.cands.slice(0, 40) });
+        }
+      };
       pc.ontrack = function (e) {
         var v = document.getElementById('svc-rem'); if (!v) return;
         var st = (e.streams && e.streams[0]) || new MediaStream([e.track]);
-        if (v.srcObject !== st) { v.srcObject = st; tocarVideo(v); }
+        if (v.srcObject !== st) { v.srcObject = st; tocarRemoto(v); }
       };
       pc.onconnectionstatechange = function () { estadoLigacao(pc.connectionState); };
       pc.oniceconnectionstatechange = function () { if (!pc.connectionState) estadoLigacao({ connected: 'connected', completed: 'connected', failed: 'failed', disconnected: 'disconnected' }[pc.iceConnectionState] || ''); };
@@ -283,7 +426,11 @@
     var d = ecra();
     if (s === 'connected') {
       d.classList.remove('religa'); clearTimeout(ch.tReliga);
-      if (ch.estado !== 'ligado') { ch.estado = 'ligado'; ch.inicio = Date.now(); textos('', '00:00', 'ligado'); barra('ligado'); pararSom(); relogio(); pintarCartoes(); }
+      if (ch.estado !== 'ligado') {
+        ch.estado = 'ligado'; ch.inicio = Date.now(); ch.jaLigou = true; limparRepeticoes();
+        if (ch.alto == null) ch.alto = true;
+        textos('', '00:00', 'ligado'); barra('ligado'); pararSom(); relogio(); pintarCartoes(); aplicarAlto();
+      }
     } else if (s === 'disconnected') {
       d.classList.add('religa'); clearTimeout(ch.tReliga);
       ch.tReliga = setTimeout(function () { if (ch && ch.pc && ch.pc.connectionState !== 'connected') tentarDeNovo(); }, 6000);
@@ -292,15 +439,40 @@
   function tentarDeNovo() {
     if (!ch || !ch.pc) return;
     ch.tentativas = (ch.tentativas || 0) + 1;
-    if (ch.tentativas > 2) { terminar('Ligação perdida'); enviar({ t: 'desligar', cid: ch && ch.cid }); return; }
+    if (ch.tentativas > 2) { var nunca = !ch.jaLigou, relay = ch.relayLocal; enviar({ t: 'desligar', cid: ch && ch.cid }); if (nunca) semCaminho(relay); else terminar('Ligação perdida'); return; }
     ecra().classList.add('religa');
     if (ch.souQuemLiga) { try { ch.pc.restartIce && ch.pc.restartIce(); } catch (e) {} oferta(true); }
   }
+  function enviarSdp() { if (ch && ch.pc && ch.pc.localDescription) enviar({ t: 'sdp', cid: ch.cid, para: ch.outro, sdp: { type: ch.pc.localDescription.type, sdp: ch.pc.localDescription.sdp } }); }
   function oferta(reinicio) {
     return ch.pc.createOffer(reinicio ? { iceRestart: true } : {}).then(function (o) { return ch.pc.setLocalDescription(o); }).then(function () {
-      enviar({ t: 'sdp', cid: ch.cid, para: ch.outro, sdp: { type: ch.pc.localDescription.type, sdp: ch.pc.localDescription.sdp } });
+      enviarSdp();
+      // sem resposta em 5 s: volta a mandar a oferta (até 4 vezes) — mensagens podem perder-se
+      var n = 0; clearInterval(ch.tOferta);
+      ch.tOferta = setInterval(function () {
+        if (!ch || !ch.pc || ch.pc.remoteDescription && ch.pc.remoteDescription.type || ++n > 4) { if (ch) clearInterval(ch.tOferta); return; }
+        enviarSdp();
+      }, 5000);
     });
   }
+  // A ligar o vídeo: mostra o progresso e, se a rede não deixar, explica porquê (nunca fica parado sem dizer nada)
+  var MSG_REDE = 'A rede de um dos aparelhos não deixa ligar o vídeo directamente (comum em dados móveis). Use Wi-Fi nos dois aparelhos ou peça ao administrador para activar o «Servidor de vídeo» no Painel Admin.';
+  function vigiarLigacao() {
+    if (!ch) return;
+    clearTimeout(ch.tDiag1); clearTimeout(ch.tDiag2);
+    ch.tDiag1 = setTimeout(function () { if (ch && ch.estado !== 'ligado') textos('A ligar o vídeo…', 'A procurar o melhor caminho pela rede…', 'chama'); }, 9000);
+    ch.tDiag2 = setTimeout(function () {
+      if (!ch || ch.estado === 'ligado') return;
+      enviar({ t: 'desligar', cid: ch.cid, para: ch.outro, motivo: 'rede' });
+      semCaminho(ch.relayLocal);
+    }, 40000);
+  }
+  function semCaminho(temRelay) {
+    var msg = temRelay ? 'A ligação de vídeo falhou. Tente de novo dentro de instantes.' : MSG_REDE;
+    terminar('Não foi possível ligar o vídeo', msg);
+    aviso('📹 Não foi possível ligar o vídeo. ' + (temRelay ? '' : 'Use Wi-Fi nos dois aparelhos ou active o «Servidor de vídeo» no Painel Admin.'), true);
+  }
+  function limparRepeticoes() { if (!ch) return; clearInterval(ch.tRepete); clearInterval(ch.tAceita); clearInterval(ch.tOferta); clearTimeout(ch.tDiag1); clearTimeout(ch.tDiag2); }
   function relogio() {
     clearInterval(ch && ch.tRel);
     if (!ch) return;
@@ -324,7 +496,10 @@
       aLigar = false;
       if (!ch) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
       ch.local = s; mostrarLocal();
-      enviar({ t: 'ligar', cid: ch.cid, para: outroPapel(), nome: cfg.nome || (cfg.papel === 'monitor' ? 'Monitor' : 'Loja'), loja: cfg.nomeLoja || '' });
+      var msgLigar = { t: 'ligar', cid: ch.cid, para: outroPapel(), nome: cfg.nome || (cfg.papel === 'monitor' ? 'Monitor' : 'Loja'), loja: cfg.nomeLoja || '' };
+      enviar(msgLigar);
+      // repete o toque de 4 em 4 s enquanto ninguém atende (cobre mensagens perdidas e quem abre a app a meio)
+      ch.tRepete = setInterval(function () { if (ch && ch.estado === 'a-chamar') enviar(Object.assign({}, msgLigar)); else if (ch) clearInterval(ch.tRepete); }, 4000);
       tocar('chamar');
       ch.tToque = setTimeout(function () { if (ch && ch.estado === 'a-chamar') { enviar({ t: 'cancelar', cid: ch.cid }); terminar('Não atendeu'); } }, TOQUE_MAX);
     }).catch(function () { aLigar = false; terminar(); aviso('Permita o acesso à câmara e ao microfone para fazer videochamadas.', true); });
@@ -332,7 +507,7 @@
   function receber(m) {
     if (!m || !cfg || m.de === meuId) return;
     if (m.t === 'ligar') {
-      if (m.para !== cfg.papel) return;
+      if (m.para !== cfg.papel || cidsFeitos[m.cid]) return;
       if (ch) { if (ch.cid !== m.cid) enviar({ t: 'ocupado', cid: m.cid, para: m.de }); return; }
       ch = { cid: m.cid, outro: m.de, souQuemLiga: false, estado: 'a-tocar', nomeOutro: m.papelDe === 'monitor' ? 'Monitor (dono)' : ('Loja' + (m.nome && m.nome !== 'Loja' ? ' · ' + m.nome : '')), frente: true };
       textos(m.papelDe === 'monitor' ? 'O dono está a ligar' : 'A Loja está a ligar', 'Videochamada', 'toca'); barra('toca'); tocar('toque'); pintarCartoes();
@@ -344,11 +519,14 @@
     if (m.para && m.para !== meuId && m.para !== cfg.papel) return;
     switch (m.t) {
       case 'aceitar':
-        if (!ch.souQuemLiga || ch.estado !== 'a-chamar') return;
-        clearTimeout(ch.tToque); pararSom();
+        if (!ch.souQuemLiga) return;
+        // «aceitar» repetido do mesmo aparelho: a oferta pode ter-se perdido — manda outra vez
+        if (ch.estado === 'a-ligar' && m.de === ch.outro) { if (ch.pc && ch.pc.localDescription && !(ch.pc.remoteDescription && ch.pc.remoteDescription.type)) enviarSdp(); return; }
+        if (ch.estado !== 'a-chamar') return;
+        clearTimeout(ch.tToque); clearInterval(ch.tRepete); pararSom();
         ch.outro = m.de; ch.estado = 'a-ligar'; ch.nomeOutro = m.nome ? (m.papelDe === 'monitor' ? 'Monitor (dono)' : 'Loja · ' + m.nome) : ch.nomeOutro;
         enviar({ t: 'atendida', cid: ch.cid, por: m.de });            // os outros balcões param de tocar
-        textos('A ligar o vídeo…', '', 'chama');
+        textos('A ligar o vídeo…', '', 'chama'); vigiarLigacao();
         criarPc().then(function () { return oferta(false); }).catch(function () { terminar('Falha ao ligar'); });
         break;
       case 'atendida':
@@ -366,8 +544,15 @@
       case 'sdp':
         if (m.sdp.type === 'offer') {
           if (ch.souQuemLiga) return;
+          // a mesma oferta outra vez (a nossa resposta perdeu-se): só reenvia a resposta
+          if (ch.ofertaSdp === m.sdp.sdp && ch.pc && ch.pc.localDescription && ch.pc.localDescription.type === 'answer') { enviarSdp(); return; }
+          ch.ofertaSdp = m.sdp.sdp; clearInterval(ch.tAceita);
           var p = ch.pc ? Promise.resolve(ch.pc) : criarPc();
-          p.then(function (pc) { return pc.setRemoteDescription(m.sdp); }).then(despejarIce).then(function () { return ch.pc.createAnswer(); })
+          p.then(function (pc) { return pc.setRemoteDescription(m.sdp); }).then(despejarIce).then(function () {
+            // sem câmara deste lado: o canal de vídeo fica nos dois sentidos (para poder enviar ecrã/câmara depois)
+            try { ch.pc.getTransceivers().forEach(function (t) { if (t.receiver && t.receiver.track && t.receiver.track.kind === 'video' && t.direction === 'recvonly') t.direction = 'sendrecv'; }); } catch (e) {}
+            return ch.pc.createAnswer();
+          })
             .then(function (a) { return ch.pc.setLocalDescription(a); })
             .then(function () { enviar({ t: 'sdp', cid: ch.cid, para: ch.outro, sdp: { type: ch.pc.localDescription.type, sdp: ch.pc.localDescription.sdp } }); })
             .catch(function () { terminar('Falha ao ligar'); });
@@ -377,7 +562,18 @@
         if (ch.pc && ch.pc.remoteDescription && ch.pc.remoteDescription.type) ch.pc.addIceCandidate(m.c).catch(function () {});
         else (ch.iceFila = ch.iceFila || []).push(m.c);
         break;
+      case 'cands':
+        (m.l || []).forEach(function (c) {
+          if (ch.pc && ch.pc.remoteDescription && ch.pc.remoteDescription.type) ch.pc.addIceCandidate(c).catch(function () {});
+          else (ch.iceFila = ch.iceFila || []).push(c);
+        });
+        break;
+      case 'ecra':
+        ecra().classList.toggle('ecra-remoto', !!m.on);
+        if (m.on) { var tg = ecra().querySelector('.t-ecra'); if (tg) tg.textContent = '🖥 A ver o ecrã ' + (m.papelDe === 'loja' ? 'da Loja' : 'partilhado'); }
+        break;
       case 'desligar':
+        if (m.motivo === 'rede' && ch.estado !== 'ligado') { semCaminho(ch.relayLocal); break; }
         terminar(ch.estado === 'ligado' ? 'Chamada terminada' : 'Chamada cancelada');
         break;
     }
@@ -390,7 +586,12 @@
     obterMedia(true).then(function (s) {
       if (!ch) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
       ch.local = s; mostrarLocal();
-      return criarPc().then(function () { enviar({ t: 'aceitar', cid: ch.cid, para: ch.outro, nome: cfg.nome || '' }); });
+      return criarPc().then(function () {
+        var msgAc = { t: 'aceitar', cid: ch.cid, para: ch.outro, nome: cfg.nome || '' };
+        enviar(msgAc); vigiarLigacao();
+        // até chegar a oferta de quem ligou, repete o «aceitar» de 3 em 3 s (no máximo 6 vezes)
+        var n = 0; ch.tAceita = setInterval(function () { if (!ch || ch.ofertaSdp || ch.estado !== 'a-ligar' || ++n > 6) { if (ch) clearInterval(ch.tAceita); return; } enviar(Object.assign({}, msgAc)); }, 3000);
+      });
     }).catch(function () { enviar({ t: 'recusar', cid: ch && ch.cid, para: ch && ch.outro }); terminar(); aviso('Permita o acesso à câmara e ao microfone para atender.', true); });
   }
   function recusar() { if (!ch) return; enviar({ t: 'recusar', cid: ch.cid, para: ch.outro }); terminar(); }
@@ -399,16 +600,23 @@
     if (avisar) enviar({ t: ch.estado === 'a-chamar' ? 'cancelar' : 'desligar', cid: ch.cid, para: ch.outro });
     terminar(ch.estado === 'ligado' ? 'Chamada terminada' : '');
   }
-  function terminar(msg) {
+  function terminar(msg, sub) {
     pararSom();
     if (ch) {
+      cidsFeitos[ch.cid] = Date.now();
+      limparRepeticoes();
       clearTimeout(ch.tToque); clearTimeout(ch.tReliga); clearInterval(ch.tRel);
+      try { if (ch.ecra) ch.ecra.getTracks().forEach(function (t) { t.onended = null; t.stop(); }); } catch (e) {}
       try { if (ch.pc) ch.pc.close(); } catch (e) {}
       try { if (ch.local) ch.local.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
     }
     ch = null; aLigar = false;
+    try { if (window.SPAPNative && SPAPNative.fimChamada) SPAPNative.fimChamada(); } catch (e) {}
     var r = document.getElementById('svc-rem'); if (r) r.srcObject = null;
-    fecharEcra(msg); pintarCartoes();
+    var sm = document.querySelector('#svc .svc-som'); if (sm) sm.remove();
+    var dd = document.getElementById('svc'); if (dd) dd.classList.remove('a-partilhar', 'ecra-remoto', 'com-loc');
+    var lv = document.getElementById('svc-loc'); if (lv) lv.srcObject = null;
+    fecharEcra(msg, sub); pintarCartoes();
   }
 
   // ---------- arranque ----------
@@ -430,6 +638,6 @@
     return l[0].user_id;
   }
   function aoMudar(fn) { if (typeof fn === 'function') { ouvintes.push(fn); pintarCartoes(); } }
-  window.spapVideo = { dono: dono, aoMudar: aoMudar, iniciar: iniciar, cartao: cartao, ligar: ligar, trocarLoja: trocarLoja, desligar: function () { desligar(true); }, suporta: suporta,
-    _estado: function () { return { topico: topico, presentes: Object.keys(presentes).length, outros: outrosOnline(), chamada: ch ? ch.estado : null, ligacao: ch && ch.pc ? ch.pc.connectionState : null }; } };
+  window.spapVideo = { dono: dono, aoMudar: aoMudar, iniciar: iniciar, cartao: cartao, ligar: ligar, trocarLoja: trocarLoja, desligar: function () { desligar(true); }, suporta: suporta, testarTurn: testarTurn,
+    _estado: function () { return { topico: topico, presentes: Object.keys(presentes).length, outros: outrosOnline(), chamada: ch ? ch.estado : null, ligacao: ch && ch.pc ? ch.pc.connectionState : null, ecra: !!(ch && ch.ecra), alto: ch ? ch.alto !== false : null, relay: !!(ch && ch.relayLocal), ice: iceExtra ? iceExtra.length : 0 }; } };
 })();

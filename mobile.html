@@ -114,9 +114,9 @@
 </style>
 <link rel="apple-touch-icon" href="ios-banca-180.png">
 <meta name="apple-mobile-web-app-title" content="Banca e Vendas">
-<link rel="stylesheet" href="banca-tema.css?v=3.7.84">
-<script src="banca-tema.js?v=3.7.84" defer></script>
-<script src="app-android.js?v=3.7.84" defer></script>
+<link rel="stylesheet" href="banca-tema.css?v=3.7.85">
+<script src="banca-tema.js?v=3.7.85" defer></script>
+<script src="app-android.js?v=3.7.85" defer></script>
 <script src="spap-leve.js?v=2"></script>
 <script src="spap-natal.js?v=4"></script>
 </head>
@@ -494,7 +494,9 @@ function pedirCodigoBalconista(){
   const mostrar=()=>{ document.getElementById('tela-codigo').style.display='flex'; setTimeout(()=>{ try{ document.getElementById('cb-input').focus(); }catch(e){} }, 200); };
   // a apresentação (carrinho a andar) corre do início ao fim; só depois aparece o código
   const ap=document.getElementById('carregando');
-  if (window.spapEsperarApresentacao && ap && ap.style.display!=='none') spapEsperarApresentacao().then(mostrar, mostrar); else mostrar();
+  const esperar=()=>{ if (window.spapEsperarApresentacao && ap && ap.style.display!=='none') spapEsperarApresentacao().then(mostrar, mostrar); else mostrar(); };
+  // o script da apresentação pode ainda estar a carregar: espera por ele
+  if (!window.spapEsperarApresentacao && document.readyState==='loading') document.addEventListener('DOMContentLoaded', esperar, { once:true }); else esperar();
 }
 function _codBalcAtivo(cod){
   sessao.vendedor = 'Balconista ' + cod;

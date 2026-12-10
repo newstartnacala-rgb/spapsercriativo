@@ -213,6 +213,8 @@ public class MainActivity extends Activity {
         WebSettings s = w.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
+        // videochamada: o vídeo e o som da outra pessoa começam sozinhos (sem ter de tocar no ecrã)
+        s.setMediaPlaybackRequiresUserGesture(false);
         s.setDatabaseEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setJavaScriptCanOpenWindowsAutomatically(true);
@@ -996,6 +998,35 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String tipoApp() { return BuildConfig.APP_TIPO; }
 
         @JavascriptInterface public void instalarApp(String url) { ui.post(() -> MainActivity.this.instalarApp(url)); }
+
+        // Videochamada: altifalante (som alto, pelo altifalante) ou auscultador (som no ouvido)
+        @JavascriptInterface public void altifalante(boolean ligar) {
+            ui.post(() -> {
+                try {
+                    android.media.AudioManager am = (android.media.AudioManager) getSystemService(Context.AUDIO_SERVICE);
+                    am.setMode(android.media.AudioManager.MODE_IN_COMMUNICATION);
+                    if (Build.VERSION.SDK_INT >= 31) {
+                        if (ligar) {
+                            for (android.media.AudioDeviceInfo d : am.getAvailableCommunicationDevices()) {
+                                if (d.getType() == android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) { am.setCommunicationDevice(d); break; }
+                            }
+                        } else am.clearCommunicationDevice();
+                    } else {
+                        am.setSpeakerphoneOn(ligar);
+                    }
+                } catch (Exception e) {}
+            });
+        }
+        // Fim da chamada: o som volta ao normal
+        @JavascriptInterface public void fimChamada() {
+            ui.post(() -> {
+                try {
+                    android.media.AudioManager am = (android.media.AudioManager) getSystemService(Context.AUDIO_SERVICE);
+                    if (Build.VERSION.SDK_INT >= 31) am.clearCommunicationDevice(); else am.setSpeakerphoneOn(false);
+                    am.setMode(android.media.AudioManager.MODE_NORMAL);
+                } catch (Exception e) {}
+            });
+        }
 
         // Memória do telemóvel: as páginas ligam o «Modo leve» nos aparelhos fracos
         @JavascriptInterface public String memoria() {

@@ -2,7 +2,7 @@
 // Abre o sistema SPAP (Loja, Monitor, Banca e Vendas, Monitor e Banca) numa janela própria,
 // funciona sem internet (como no telemóvel) e actualiza-se sozinho.
 'use strict';
-const { app, BrowserWindow, Menu, shell, session, dialog, ipcMain } = require('electron');
+const { app, BrowserWindow, Menu, shell, session, dialog, ipcMain, desktopCapturer } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -81,8 +81,8 @@ function criarJanela() {
   // o nome da página («Spap-Sercriativo — PDV») não vai para a janela
   win.on('page-title-updated', e => e.preventDefault());
   // Abre a ocupar o ecrã TODO (sem título, sem barra de tarefas). F11 ou o botão direito alternam; a escolha fica guardada.
-  win.on('enter-full-screen', () => { emEcraInteiro = true; if (conf.ecraInteiro === false) { conf.ecraInteiro = true; gravarConf(conf); } });
-  win.on('leave-full-screen', () => { emEcraInteiro = false; if (!saindo) { conf.ecraInteiro = false; gravarConf(conf); } });
+  win.on('enter-full-screen', () => { emEcraInteiro = true; avisarEcra(); if (conf.ecraInteiro === false) { conf.ecraInteiro = true; gravarConf(conf); } });
+  win.on('leave-full-screen', () => { emEcraInteiro = false; avisarEcra(); if (!saindo) { conf.ecraInteiro = false; gravarConf(conf); } });
   win.once('ready-to-show', () => {
     win.maximize();
     if (conf.ecraInteiro !== false) win.setFullScreen(true);
@@ -113,6 +113,7 @@ function criarJanela() {
     else semLigacao();
   });
   wc.on('context-menu', (e, p) => menuDoRato(p));
+  wc.on('did-finish-load', avisarEcra);
 
   if (conf.app && APPS[conf.app]) abrirApp(conf.app); else abrirEscolha();
   win.on('close', () => { saindo = true; });
@@ -218,12 +219,24 @@ function iniciarAtualizacoes() {
 }
 
 // ---------- ligação com as páginas locais (escolher a app / sem ligação) ----------
+// a página mostra os botões ─ ❐ ✕ só quando a janela está em ecrã inteiro
+function avisarEcra() { try { if (win && !win.isDestroyed()) win.webContents.send('spap-ecra', win.isFullScreen()); } catch (e) {} }
+ipcMain.handle('spap-ecra-estado', e => { const w = BrowserWindow.fromWebContents(e.sender); return !!(w && w.isFullScreen()); });
+ipcMain.on('spap-janela', (e, acao) => {
+  const w = BrowserWindow.fromWebContents(e.sender); if (!w) return;
+  if (acao === 'minimizar') w.minimize();
+  else if (acao === 'maximizar') { if (w.isFullScreen()) { w.setFullScreen(false); w.maximize(); } else if (w.isMaximized()) w.unmaximize(); else w.maximize(); }
+  else if (acao === 'fechar') w.close();
+});
 ipcMain.on('spap-escolher', (e, tipo) => abrirApp(tipo));
 ipcMain.on('spap-tentar', () => { if (conf.app) abrirApp(conf.app); else abrirEscolha(); });
 ipcMain.on('spap-trocar', () => abrirEscolha());
 ipcMain.handle('spap-info', () => ({ versao: app.getVersion(), app: conf.app || '', apps: APPS }));
 
 // ---------- arranque ----------
+// videochamada: o vídeo e o som da outra pessoa começam sozinhos
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
@@ -233,10 +246,22 @@ if (!app.requestSingleInstanceLock()) {
     conf = lerConf();
     // câmara (leitor de códigos), notificações e área de transferência: permitidas só para o próprio sistema
     session.defaultSession.setPermissionRequestHandler((wc, perm, cb, det) => {
-      const ok = ['media', 'notifications', 'clipboard-read', 'clipboard-sanitized-write', 'fullscreen'].indexOf(perm) >= 0;
+      const ok = ['media', 'display-capture', 'notifications', 'clipboard-read', 'clipboard-sanitized-write', 'fullscreen'].indexOf(perm) >= 0;
       const url = (det && det.requestingUrl) || (wc && wc.getURL()) || '';
       cb(ok && (ehProprio(url) || url.indexOf('file:') === 0));
     });
+    // Partilhar o ecrã na videochamada: escolhe o ecrã principal (só para o próprio sistema)
+    try {
+      session.defaultSession.setDisplayMediaRequestHandler((pedido, cb) => {
+        const url = (pedido && pedido.frame && pedido.frame.url) || '';
+        if (url && !ehProprio(url)) return cb({});
+        desktopCapturer.getSources({ types: ['screen'] }).then(fontes => {
+          if (!fontes || !fontes.length) return cb({});
+          const r = { video: fontes[0] }; if (process.platform === 'win32') r.audio = 'loopback';   // no Windows partilha também o som
+          cb(r);
+        }).catch(() => cb({}));
+      });
+    } catch (e) {}
     montarMenu();
     criarJanela();
     iniciarAtualizacoes();

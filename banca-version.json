@@ -1,8 +1,8 @@
 {
-  "versao": "3.7.84",
+  "versao": "3.7.85",
   "data": "2026-12-10",
   "novidades": [
-    "Interruptor «Modo leve» nas Definições (engrenagem): liga e desliga na hora, sem recarregar; fica lembrado."
+    "Videochamada robusta: sinais repetidos quando se perdem, servidor de vídeo (TURN) configurável no Painel, aviso claro se a rede bloquear; altifalante; partilha de ecrã na Loja."
   ],
   "melhorias": [
     "Definições do Monitor da Banca: nova opção «Visitar o website»",

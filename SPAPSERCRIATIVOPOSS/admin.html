@@ -8,7 +8,7 @@
 <script>
   // Painel sempre na versão mais recente: se o aparelho mostrar uma cópia antiga, recarrega a nova
   (function () {
-    var VER = '2.9.308';
+    var VER = '2.9.309';
     try {
       fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
         var nova = j && j.versao; if (!nova || nova === VER) return;
@@ -148,6 +148,12 @@ body { font-family:"Segoe UI",-apple-system,system-ui,Roboto,Arial,sans-serif; c
 .ad-ico-azul { border-radius:50%; background:radial-gradient(circle at 35% 30%,#5aa2ff,#0d5ff0 72%); box-shadow:0 8px 16px rgba(13,95,240,.3), inset 0 2px 4px rgba(255,255,255,.4); }
 .ad-ico-verde svg, .ad-ico-azul svg { width:25px; height:25px; }
 .ad-linha { display:flex; gap:8px; align-items:center; }
+.vt-passos { margin:0 0 12px 18px; padding:0; font-size:13px; color:#334155; line-height:1.55; }
+.vt-passos code, #ad-video-turn .ad-nota code { font-size:11.5px; background:rgba(15,23,42,.06); padding:1px 5px; border-radius:6px; word-break:break-all; }
+.vt-botoes { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+.vt-testar { background:linear-gradient(135deg,#2563eb,#1d4ed8) !important; }
+.vt-remover { border:0; background:transparent; color:#dc2626; font-weight:700; cursor:pointer; padding:10px 12px; border-radius:999px; }
+.vt-remover:hover { background:rgba(220,38,38,.08); }
 .ad-input-ico { flex:1; min-width:0; display:flex; align-items:center; gap:8px; padding:0 14px; border-radius:999px; background:#fff; border:1.5px solid #d6e4fb; box-shadow:inset 0 1px 3px rgba(29,85,190,.06); }
 .ad-input-ico svg { width:20px; height:20px; color:var(--az); flex-shrink:0; }
 .ad-input-ico input { flex:1; min-width:0; border:none; outline:none; background:none; padding:12px 0; font-size:14.5px; color:var(--nv); font-family:inherit; }
@@ -426,6 +432,32 @@ body { font-family:"Segoe UI",-apple-system,system-ui,Roboto,Arial,sans-serif; c
       <div id="link-suporte-estado" class="ad-estado"></div>
     </div>
 
+    <!-- Servidor de vídeo (TURN) para as videochamadas Monitor ↔ Loja -->
+    <div class="ad-card" id="ad-video-turn">
+      <div class="ad-card-cab">
+        <div class="ad-ico-azul"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4z"/></svg></div>
+        <div><div class="ad-card-tit">Servidor de vídeo (videochamadas)</div><div class="ad-card-sub">Sem ele, quando um aparelho está em dados móveis (4G), a chamada é atendida mas o vídeo não liga. Com ele, as videochamadas ligam em qualquer rede.</div></div>
+      </div>
+      <ol class="vt-passos">
+        <li>Crie uma conta grátis em <b>metered.ca</b> → «Open Relay» / TURN Server (20 GB por mês grátis).</li>
+        <li>No painel da Metered, copie o endereço <b>«TURN Credentials API»</b>: <code>https://NOME.metered.live/api/v1/turn/credentials?apiKey=…</code></li>
+        <li>Cole-o aqui, carregue em <b>Testar</b> e depois em <b>Guardar</b>. Vale para todas as lojas, na hora.</li>
+      </ol>
+      <div class="ad-linha vt-linha">
+        <div class="ad-input-ico" style="flex:1">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <input type="text" id="input-video-turn" placeholder="https://NOME.metered.live/api/v1/turn/credentials?apiKey=…" autocomplete="off" spellcheck="false">
+        </div>
+      </div>
+      <div class="vt-botoes">
+        <button class="ad-btn-verde vt-testar" type="button" onclick="testarVideoTurn()">🧪 Testar</button>
+        <button class="ad-btn-verde" type="button" onclick="guardarVideoTurn()"><img src="icons3d/floppy.png" alt="">Guardar</button>
+        <button class="vt-remover" type="button" onclick="removerVideoTurn()">Remover</button>
+      </div>
+      <div class="ad-nota" style="margin-top:8px">Também aceita a lista de servidores em JSON: <code>[{"urls":"turn:…","username":"…","credential":"…"}]</code></div>
+      <div id="video-turn-estado" class="ad-estado"></div>
+    </div>
+
     <!-- Planos e pagamento -->
     <div class="ad-card">
       <div class="ad-card-cab">
@@ -611,6 +643,7 @@ body { font-family:"Segoe UI",-apple-system,system-ui,Roboto,Arial,sans-serif; c
 
 <script src="spap-erros.js?v=2"></script>
 <script src="supabase-config.js?v=7"></script>
+<script src="spap-video.js?v=3"></script>
 <script>
 // Super admins (a mesma lista está no monitor.html e na função eh_super_admin() do Supabase)
 const ADMIN_EMAILS = ['joaomassuvir@gmail.com', 'bonifacioadelino1@gmail.com'];
@@ -671,6 +704,7 @@ async function carregarLojas() {
   renderLojas();
   renderBancas();
   carregarLinkSuporte();
+  carregarVideoTurn();
   carregarConfigSubscricao();
 }
 
@@ -695,6 +729,52 @@ async function guardarLinkSuporte() {
   } else {
     estado.innerHTML = '<span style="color:#16a34a;">✅ Link guardado! Já aparece na loja e no monitor.</span>';
   }
+}
+
+// ===== SERVIDOR DE VÍDEO (TURN) — videochamadas Monitor ↔ Loja em qualquer rede =====
+function _vtValor() {
+  const t = (document.getElementById('input-video-turn').value || '').trim();
+  if (!t) return null;
+  if (/^https:\/\//i.test(t)) return t;
+  try { const j = JSON.parse(t); if (Array.isArray(j) || (j && (j.apiKey || j.url || j.iceServers))) return JSON.stringify(j); } catch (e) {}
+  return undefined;   // inválido
+}
+async function carregarVideoTurn() {
+  try {
+    const { data } = await supabaseClient.from('config_global').select('valor').eq('chave', 'video_turn').maybeSingle();
+    const est = document.getElementById('video-turn-estado');
+    if (data && data.valor) { document.getElementById('input-video-turn').value = typeof data.valor === 'string' ? data.valor : JSON.stringify(data.valor); est.innerHTML = '<span style="color:#16a34a;">✅ Servidor de vídeo activo.</span>'; }
+    else est.innerHTML = '<span style="color:#b45309;">⚠️ Ainda não configurado: chamadas em dados móveis podem não ligar o vídeo.</span>';
+  } catch (e) {}
+}
+async function testarVideoTurn() {
+  const est = document.getElementById('video-turn-estado'), v = _vtValor();
+  if (v === null) { est.innerHTML = '<span style="color:#dc2626;">Cole primeiro o endereço da Metered (ou a lista JSON).</span>'; return false; }
+  if (v === undefined) { est.innerHTML = '<span style="color:#dc2626;">Formato não reconhecido: deve começar por https:// ou ser JSON.</span>'; return false; }
+  if (!window.spapVideo || !spapVideo.testarTurn) { est.innerHTML = '<span style="color:#dc2626;">Não foi possível testar neste navegador.</span>'; return false; }
+  est.innerHTML = '<span style="color:#64748b;">A testar o servidor de vídeo… (até 10 s)</span>';
+  try {
+    const r = await spapVideo.testarTurn(v);
+    est.innerHTML = r.ok ? '<span style="color:#16a34a;">✅ ' + r.msg + ' (' + r.servidores + ' servidores · ' + r.relay + ' caminho(s) de retransmissão).</span>'
+                         : '<span style="color:#dc2626;">❌ ' + r.msg + '</span>';
+    return r.ok;
+  } catch (e) { est.innerHTML = '<span style="color:#dc2626;">❌ ' + (e && e.message || 'Falhou o teste') + '</span>'; return false; }
+}
+async function guardarVideoTurn() {
+  const est = document.getElementById('video-turn-estado'), v = _vtValor();
+  if (v === null || v === undefined) { est.innerHTML = '<span style="color:#dc2626;">Cole um endereço https:// da Metered ou uma lista JSON válida.</span>'; return; }
+  const ok = await testarVideoTurn();
+  if (!ok && !(await (window.spapConfirmar ? spapConfirmar('O teste falhou', 'O servidor de vídeo não respondeu no teste. Guardar mesmo assim?', { ok: 'Guardar' }) : Promise.resolve(confirm('O teste falhou. Guardar mesmo assim?'))))) return;
+  const { error } = await supabaseClient.from('config_global').upsert({ chave: 'video_turn', valor: v, atualizado_em: new Date().toISOString() }, { onConflict: 'chave' });
+  est.innerHTML = error ? '<span style="color:#dc2626;">❌ ' + error.message + '</span>'
+                        : '<span style="color:#16a34a;">✅ Guardado! As próximas videochamadas já usam o servidor de vídeo.</span>';
+}
+async function removerVideoTurn() {
+  const est = document.getElementById('video-turn-estado');
+  const { error } = await supabaseClient.from('config_global').upsert({ chave: 'video_turn', valor: '', atualizado_em: new Date().toISOString() }, { onConflict: 'chave' });
+  if (error) { est.innerHTML = '<span style="color:#dc2626;">❌ ' + error.message + '</span>'; return; }
+  document.getElementById('input-video-turn').value = '';
+  est.innerHTML = '<span style="color:#b45309;">Servidor de vídeo removido.</span>';
 }
 
 // ===== CONFIGURAÇÃO CENTRAL DA SUBSCRIÇÃO (planos, descontos, pagamento) =====
