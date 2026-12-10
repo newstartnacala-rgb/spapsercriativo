@@ -2,7 +2,7 @@
 // Abre o sistema SPAP (Loja, Monitor, Banca e Vendas, Monitor e Banca) numa janela própria,
 // funciona sem internet (como no telemóvel) e actualiza-se sozinho.
 'use strict';
-const { app, BrowserWindow, BrowserView, Menu, shell, session, dialog, ipcMain } = require('electron');
+const { app, BrowserWindow, Menu, shell, session, dialog, ipcMain } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -15,6 +15,8 @@ const BASES = [
   'https://spapsercriativo2950.vercel.app',
   'https://spapsercriativo-spapcercruativoteam.vercel.app'
 ];
+// só para testes no computador do programador (nunca na app instalada)
+if (process.env.SPAP_BASE_TESTE && !require('electron').app.isPackaged) BASES.unshift(process.env.SPAP_BASE_TESTE);
 const APPS = {
   loja:         { nome: 'Loja',            pagina: '/login.html' },
   monitor:      { nome: 'Monitor',         pagina: '/monitor.html' },
@@ -30,14 +32,11 @@ function gravarConf(c) { try { fs.writeFileSync(FICH_CONF(), JSON.stringify(c));
 let conf = {};
 
 let win = null;
-let view = null;           // a app (Loja, Monitor…) fica numa «vista» por baixo da faixa de cima
 let baseIdx = 0;
-// Faixa de cima: sem título nem nome — só a cor do topo da app e os botões _ ☐ ✕ do Windows
-const FAIXA = 32;
 let emEcraInteiro = false;
 let saindo = false;
 function alternarEcraInteiro() { if (win) win.setFullScreen(!win.isFullScreen()); }
-function wcApp() { return view ? view.webContents : (win && win.webContents); }
+function wcApp() { return win && win.webContents; }
 
 function ehProprio(url) {
   try {
@@ -61,7 +60,7 @@ function abrirApp(tipo) {
   if (!APPS[tipo]) return abrirEscolha();
   conf.app = tipo; gravarConf(conf);
   baseIdx = 0;
-  win.setTitle('SPAP Sercriativo — ' + APPS[tipo].nome);
+  win.setTitle('SPAP Sercriativo');
   wcApp().loadURL(urlDaApp(tipo));
   montarMenu();
 }
@@ -75,55 +74,22 @@ function criarJanela() {
     width: 1366, height: 800, minWidth: 960, minHeight: 600,
     show: false, backgroundColor: '#15151d', icon: ICONE, autoHideMenuBar: true,
     title: 'SPAP Sercriativo',
-    // sem a barra de título do Windows (nome em cima): só os botões _ ☐ ✕ por cima da faixa com a cor da app
-    titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#15151d', symbolColor: '#ffffff', height: FAIXA },
-    webPreferences: { contextIsolation: true, nodeIntegration: false, spellcheck: false }
+    // Uma só janela, sem camadas por cima: todos os cliques e teclas vão direitos para a app.
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, spellcheck: false }
   });
-  win.loadFile(path.join(__dirname, 'paginas', 'barra.html'));
-  view = new BrowserView({ webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, spellcheck: false } });
-  view.setBackgroundColor('#15151d');
-  win.setBrowserView(view);
-  const ajustar = () => {
-    if (!win || !view) return;
-    const [w, h] = win.getContentSize(), topo = emEcraInteiro ? 0 : FAIXA;
-    view.setBounds({ x: 0, y: topo, width: w, height: Math.max(0, h - topo) });
-  };
-  ajustar();
-  ['resize', 'maximize', 'unmaximize', 'restore'].forEach(ev => win.on(ev, () => setTimeout(ajustar, 0)));
-  win.on('enter-full-screen', () => { emEcraInteiro = true; ajustar(); });
-  win.on('leave-full-screen', () => { emEcraInteiro = false; ajustar(); });
-  // Abre a ocupar o ecrã TODO (sem faixa, sem título, sem barra de tarefas). F11 ou o botão direito alternam; a escolha fica guardada.
-  win.on('enter-full-screen', () => { if (conf.ecraInteiro === false) { conf.ecraInteiro = true; gravarConf(conf); } });
-  win.on('leave-full-screen', () => { if (!saindo) { conf.ecraInteiro = false; gravarConf(conf); } });
+  win.setMenuBarVisibility(false);
+  // o nome da página («Spap-Sercriativo — PDV») não vai para a janela
+  win.on('page-title-updated', e => e.preventDefault());
+  // Abre a ocupar o ecrã TODO (sem título, sem barra de tarefas). F11 ou o botão direito alternam; a escolha fica guardada.
+  win.on('enter-full-screen', () => { emEcraInteiro = true; if (conf.ecraInteiro === false) { conf.ecraInteiro = true; gravarConf(conf); } });
+  win.on('leave-full-screen', () => { emEcraInteiro = false; if (!saindo) { conf.ecraInteiro = false; gravarConf(conf); } });
   win.once('ready-to-show', () => {
     win.maximize();
-    if (conf.ecraInteiro !== false) { emEcraInteiro = true; win.setFullScreen(true); }
-    win.show(); ajustar();
+    if (conf.ecraInteiro !== false) win.setFullScreen(true);
+    win.show(); win.focus(); win.webContents.focus();
   });
 
-  const wc = view.webContents;
-  // A faixa de cima toma a cor do topo da app (lida nos próprios píxeis: funciona com qualquer cor, tema ou degradê)
-  let corAnt = '';
-  const pintarFaixa = () => {
-    if (!win || !view || emEcraInteiro || wc.isLoading()) return;
-    const [w] = win.getContentSize(); if (w < 50) return;
-    wc.capturePage({ x: 0, y: 0, width: w, height: 3 }).then(img => {
-      const sz = img.getSize(); if (!sz.width) return;
-      const b = img.toBitmap(), larg = sz.width;
-      const cor = fx => { const x = Math.min(larg - 1, Math.max(0, Math.round(larg * fx))), i = (larg * 1 + x) * 4; return [b[i + 2], b[i + 1], b[i]]; };   // BGRA
-      const e = cor(0.02), m = cor(0.5), d = cor(0.985);
-      const hex = c => '#' + c.map(v => ('0' + (v | 0).toString(16)).slice(-2)).join('');
-      const css = 'linear-gradient(90deg,' + hex(e) + ',' + hex(m) + ' 50%,' + hex(d) + ')';
-      if (css === corAnt) return; corAnt = css;
-      const lum = (0.299 * d[0] + 0.587 * d[1] + 0.114 * d[2]) / 255;
-      try { win.setTitleBarOverlay({ color: hex(d), symbolColor: lum > 0.6 ? '#1f2937' : '#ffffff', height: FAIXA }); } catch (er) {}
-      win.webContents.executeJavaScript('window.spapCorFaixa && spapCorFaixa(' + JSON.stringify(css) + ')').catch(() => {});
-    }).catch(() => {});
-  };
-  wc.on('did-finish-load', () => { setTimeout(pintarFaixa, 120); setTimeout(pintarFaixa, 900); });
-  wc.on('did-navigate-in-page', () => setTimeout(pintarFaixa, 300));
-  setInterval(() => { if (win && win.isFocused()) pintarFaixa(); }, 1500);   // o tema/ecrã da app pode mudar (claro/escuro, menus)
+  const wc = win.webContents;
   // As páginas reconhecem a app pela assinatura «SPAPApp/…» (entra só com o código do balconista, guarda a conta, etc.)
   const ua = wc.getUserAgent().replace(/\s?Electron\/[\d.]+/i, '').replace(/\s?spap-sercriativo-pc\/[\d.]+/i, '');
   wc.setUserAgent(ua + ' SPAPApp/pc/' + app.getVersion() + ' SPAPDesktop');
