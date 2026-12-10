@@ -1,4 +1,4 @@
-const CACHE_NAME = 'spap-pdv-v380';
+const CACHE_NAME = 'spap-pdv-v381';
 // Fotos dos produtos (armazém Supabase): guardadas no aparelho para sempre — cada foto é descarregada UMA vez.
 // Um URL de foto nunca muda de conteúdo (foto nova = URL novo), por isso a cópia guardada está sempre certa.
 const CACHE_FOTOS = 'spap-fotos';
@@ -34,6 +34,11 @@ const FICHEIROS = [
   './spap-pc.js',
   './spap-fotos.js',
   './spap-video.js',
+  './spap-natal.js',
+  './icons3d/cart-natal.png',
+  './icons3d/cart-festas.png',
+  './icons3d/chapeu-natal.png',
+  './icons3d/chapeu-festas.png',
   './spap-atualizando.js',
   './spap-alertas.js',
   './spap-personalizar.js',

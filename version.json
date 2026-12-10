@@ -1,9 +1,8 @@
 {
-  "versao": "2.9.303",
+  "versao": "2.9.304",
   "data": "2026-12-10",
   "novidades": [
-    "Videochamada: ícone próprio na aba Loja do Monitor (mostra se a Loja está online)",
-    "Na Loja, a videochamada fica numa janela pequena no canto: o vendedor continua a vender"
+    "Época festiva: chapéu de Natal em todos os carrinhos, neve no carrinho e «Feliz Natal»; de 26 a 31 «Festas Felizes»; a 1 de Janeiro tudo volta ao normal."
   ],
   "melhorias": [
     "Definições do Monitor: nova opção «Visitar o website»",
