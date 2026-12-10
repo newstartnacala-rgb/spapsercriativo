@@ -5,13 +5,13 @@
 <script src="spap-migrar.js?v=1"></script>
 <script src="spap-bloqueio.js?v=2"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
-<script src="spap-semzoom.js?v=2.9.305"></script>
+<script src="spap-semzoom.js?v=2.9.306"></script>
 <title>Criar Loja — Spap-Sercriativo</title>
 <script src="supabase-js-2.84.0.js"></script>
 <script>if (typeof supabase === "undefined") document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.84.0/dist/umd/supabase.js"><\/script>');</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Sora:wght@700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="spap-premium.css?v=2.9.305">
+<link rel="stylesheet" href="spap-premium.css?v=2.9.306">
 <style>
 * { margin:0; padding:0; box-sizing:border-box; }
 body { font-family:-apple-system,Arial,sans-serif; background:linear-gradient(135deg,#1a56a0 0%,#0f3460 100%); min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px; }
@@ -130,7 +130,7 @@ body.pm { padding:28px 16px; }
       Continuar com Google
     </button>
     <div class="ou"><span>ou com email e senha</span></div>
-    <div id="google-conta" style="display:none;margin:0 0 14px;padding:12px 14px;border-radius:14px;background:#f0fdf4;border:1px solid #86efac;font-size:13px;color:#166534;line-height:1.5;">✅ Conta Google ligada: <b id="google-email"></b><br><small>Não precisas de senha. Só falta o Código da Plataforma.</small></div>
+    <div id="google-conta" style="display:none;margin:0 0 14px;padding:12px 14px;border-radius:14px;background:#f0fdf4;border:1px solid #86efac;font-size:13px;color:#166534;line-height:1.5;"><span id="google-tit">✅ Conta Google ligada:</span> <b id="google-email"></b><br><small>Não precisas de senha. Só falta o Código da Plataforma.</small></div>
 
     <div class="campo-grupo">
       <label>👤 O teu Nome *</label>
@@ -367,7 +367,8 @@ body.pm { padding:28px 16px; }
       document.body.classList.add('via-google');
       document.getElementById('email').value = u.email; document.getElementById('email').readOnly = true;
       if (viaGoogle.nome && !document.getElementById('nome-dono').value) document.getElementById('nome-dono').value = viaGoogle.nome;
-      document.getElementById('google-email').textContent = u.email; document.getElementById('google-conta').style.display = 'block';
+      document.getElementById('google-email').textContent = u.email;
+      if (!(u.app_metadata && u.app_metadata.provider === 'google')) { const gt = document.getElementById('google-tit'); if (gt) gt.textContent = '✅ Conta já criada:'; } document.getElementById('google-conta').style.display = 'block';
       const bg = document.getElementById('btn-google'); if (bg) bg.style.display = 'none';
       try { sessionStorage.removeItem('spap_registo_google'); } catch(e) {}
       mudarPasso(1);
@@ -434,40 +435,51 @@ body.pm { padding:28px 16px; }
       return;
     }
 
-    // Cria o utilizador — o Supabase envia o código OTP de 6 dígitos por email
-    const { data: authData, error: authError } = await supabaseClient.auth.signUp({
-      email, password: senha
-    });
+    // Cria o utilizador e entra logo — sem código por email
+    let authData = null, authError = null;
+    try { const r = await supabaseClient.auth.signUp({ email, password: senha }); authData = r.data; authError = r.error; }
+    catch (e) { authError = { message: 'Sem internet. Tenta de novo.' }; }
 
-    if (authError) {
-      const msg = authError.message.includes('already') ? 'Este email já está registado. Tenta entrar.' :
-                  authError.message.includes('rate') ? 'Demasiadas tentativas. Aguarda alguns minutos.' :
-                  authError.message;
+    const jaRegistado = (authError && /already|registered|exists/i.test(authError.message || '')) ||
+      (authData && authData.user && Array.isArray(authData.user.identities) && authData.user.identities.length === 0);
+    if (authError && !jaRegistado) {
+      const msg = /rate/i.test(authError.message) ? 'Demasiadas tentativas. Aguarda alguns minutos.' : authError.message;
       mostrarMsg('msg-2', msg, 'erro');
       btn.disabled = false; btn.textContent = '✅ Criar Loja Grátis';
       return;
     }
 
-    // Email já registado mas não confirmado: o Supabase devolve user com identities vazio
-    if (authData?.user && Array.isArray(authData.user.identities) && authData.user.identities.length === 0) {
-      mostrarMsg('msg-2','Este email já está registado. Tenta entrar ou recuperar a senha.','erro');
-      btn.disabled = false; btn.textContent = '✅ Criar Loja Grátis';
-      return;
+    let sessao = authData && authData.session;
+    if (!sessao) {
+      // Conta nova sem sessão, ou email já registado (por ex. ficou preso no código): entra com a mesma senha
+      btn.textContent = 'A entrar...';
+      const r = await supabaseClient.auth.signInWithPassword({ email, password: senha }).catch(e => ({ error: { message: 'Sem internet. Tenta de novo.' } }));
+      if (!r.error && r.data && r.data.session) sessao = r.data.session;
+      else {
+        const m = (r.error && r.error.message) || '';
+        btn.disabled = false; btn.textContent = '✅ Criar Loja Grátis';
+        if (/not confirmed|confirm/i.test(m)) {
+          // reserva: o servidor ainda pede confirmação (falta correr o SQL de 2.9.306) — usa o código por email
+          if (jaRegistado) { try { await supabaseClient.auth.resend({ type: 'signup', email }); } catch (e) {} }
+          document.getElementById('otp-email-mostrado').textContent = email;
+          mudarPasso(3); limparCaixasOTP();
+          return;
+        }
+        mostrarMsg('msg-2', jaRegistado ? 'Este email já está registado com outra senha. Entra na Loja ou usa «Esqueci a senha».' : (/invalid/i.test(m) ? 'Não foi possível entrar. Tenta de novo.' : m), 'erro');
+        return;
+      }
     }
 
+    // Já tem loja/banca com este email? então é só entrar
+    try {
+      const { data: mb } = await supabaseClient.from('membros_loja').select('loja_id').eq('user_id', sessao.user.id).limit(1);
+      if (mb && mb.length) { mostrarMsg('msg-2', '✅ Este email já tem uma loja. A entrar…', 'sucesso'); setTimeout(() => { window.location.href = 'login.html'; }, 900); return; }
+    } catch (e) {}
+
+    btn.textContent = 'A criar a loja...';
+    const ok = await criarLojaEMembro(sessao.user.id, 'msg-2');
     btn.disabled = false; btn.textContent = '✅ Criar Loja Grátis';
-
-    // Se a confirmação de email estiver DESLIGADA no Supabase, já há sessão — cria a loja direto
-    if (authData?.session) {
-      const ok = await criarLojaEMembro(authData.user.id, 'msg-2');
-      if (ok) irParaSucesso();
-      return;
-    }
-
-    // Confirmação ligada: vai para a etapa do código OTP
-    document.getElementById('otp-email-mostrado').textContent = email;
-    mudarPasso(3);
-    limparCaixasOTP();
+    if (ok) irParaSucesso();
   }
 
   /* ----- Caixas do código OTP ----- */

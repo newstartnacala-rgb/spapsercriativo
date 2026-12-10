@@ -5,14 +5,14 @@
 <script src="spap-migrar.js?v=1"></script>
 <script src="spap-bloqueio.js?v=2"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
-<script src="spap-semzoom.js?v=3.7.81"></script>
+<script src="spap-semzoom.js?v=3.7.82"></script>
 <meta name="theme-color" content="#eef3fb">
 <title>Banca — Criar conta</title>
 <script src="supabase-js-2.84.0.js"></script>
 <script>if (typeof supabase === "undefined") document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.84.0/dist/umd/supabase.js"><\/script>');</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Sora:wght@700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="spap-premium.css?v=3.7.81">
+<link rel="stylesheet" href="spap-premium.css?v=3.7.82">
 <style>
   *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
   body.pm{min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:28px 16px;}
@@ -155,14 +155,30 @@ async function criar(){
   let authData,authError;
   try{ const r=await supabaseClient.auth.signUp({email,password:senha}); authData=r.data; authError=r.error; }
   catch(e){ authError={message:'Sem internet. Tenta de novo.'}; }
-  btn.disabled=false; btn.textContent='Criar banca';
-  if(authError){ erro('erro1', authError.message.includes('already')?'Este email já tem uma conta (pode ser da Loja). A Banca e a Loja são separadas: use outro email para a Banca, ou entre se já é uma conta da Banca.':authError.message); return; }
-  if(authData && authData.user && Array.isArray(authData.user.identities) && authData.user.identities.length===0){ erro('erro1','Este email já está registado. Tenta entrar.'); return; }
-  if(authData && authData.session){ // confirmação desligada: cria já
-    const ok=await criarBanca(authData.user.id,'erro1'); if(ok){ passo(3); precosBanca(); } return;
+  const jaRegistado=(authError && /already|registered|exists/i.test(authError.message||'')) || (authData && authData.user && Array.isArray(authData.user.identities) && authData.user.identities.length===0);
+  if(authError && !jaRegistado){ btn.disabled=false; btn.textContent='Criar banca'; erro('erro1', /rate/i.test(authError.message)?'Demasiadas tentativas. Aguarda alguns minutos.':authError.message); return; }
+  let sessao=authData && authData.session;
+  if(!sessao){ // entra logo com a mesma senha — sem código por email
+    btn.textContent='A entrar…';
+    const r=await supabaseClient.auth.signInWithPassword({email,password:senha}).catch(()=>({error:{message:'Sem internet. Tenta de novo.'}}));
+    if(!r.error && r.data && r.data.session) sessao=r.data.session;
+    else{
+      const m=(r.error&&r.error.message)||''; btn.disabled=false; btn.textContent='Criar banca';
+      if(/not confirmed|confirm/i.test(m)){ // reserva: o servidor ainda pede o código
+        if(jaRegistado){ try{ await supabaseClient.auth.resend({type:'signup',email}); }catch(e){} }
+        document.getElementById('email-mostra').textContent=email; passo(2); limparOtp(); return;
+      }
+      erro('erro1', jaRegistado?'Este email já está registado com outro código. Entre ou recupere o acesso.':m); return;
+    }
   }
-  document.getElementById('email-mostra').textContent=email;
-  passo(2); limparOtp();
+  try{
+    const { data:mb }=await supabaseClient.from('membros_loja').select('loja_id').eq('user_id',sessao.user.id).limit(1);
+    if(mb && mb.length){ btn.disabled=false; btn.textContent='Criar banca'; erro('erro1','Este email já tem uma conta (Loja ou Banca). Use «Entrar».'); return; }
+  }catch(e){}
+  btn.textContent='A criar banca…';
+  const ok=await criarBanca(sessao.user.id,'erro1');
+  btn.disabled=false; btn.textContent='Criar banca';
+  if(ok){ passo(3); precosBanca(); }
 }
 
 const od=document.querySelectorAll('.od');
