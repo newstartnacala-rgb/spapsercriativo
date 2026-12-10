@@ -23,7 +23,7 @@ if (!Element.prototype.matches) { Element.prototype.matches = Element.prototype.
 <script src="supabase-js-2.84.0.js"></script>
 <script>if (typeof supabase === "undefined") document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.84.0/dist/umd/supabase.js"><\/script>');</script>
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="spap-leitor.js?v=2.9.306"></script>
+<script src="spap-leitor.js?v=2.9.307"></script>
 <script src="spap-video.js?v=2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js"></script>
 <style>
@@ -1044,6 +1044,12 @@ if (!Element.prototype.matches) { Element.prototype.matches = Element.prototype.
           background-size:360px 84px, 280px 70px, 100% 100% !important; animation:agua-mar 14s linear infinite; }
   .att-hero { background-image:var(--agua1), var(--agua2), linear-gradient(#fff,#fff) !important; background-repeat:repeat-x, repeat-x, no-repeat !important;
           background-size:360px 64px, 280px 54px, 100% 100% !important; animation:agua-mar 14s linear infinite; }
+  /* «Modo leve» (aparelhos fracos): sem as ondas de água paradas — só o fundo limpo */
+  html.spap-leve #app { background-image:none !important; }
+  html.spap-leve:not(#l1):not(#l2) .secao-card { background:linear-gradient(170deg,#ffffff,#f5f9ff) !important; }
+  html.spap-leve:not(#l1):not(#l2) .vazio-vendas { background:linear-gradient(165deg,#ffffff,#edf4ff) !important; }
+  html.spap-leve:not(#l1):not(#l2) .att-hero { background:#fff !important; }
+  html.spap-leve .kpi::after { animation:none !important; }
   /* ondas no canto dos indicadores: balançam como água num copo */
   .kpi::after { transform-origin:100% 100%; animation:agua-canto 4.2s ease-in-out infinite; }
   .kpi-grid-2 .kpi:nth-child(2)::after, .kpi-grid-3 .kpi:nth-child(2)::after { animation-delay:-1.4s; }
@@ -1139,10 +1145,11 @@ html.escuro #gc-modal{filter:invert(1) hue-rotate(180deg);}
   }
   try{ if(localStorage.getItem('monitor_escuro')==='1') document.documentElement.classList.add('escuro'); }catch(e){}
 </script>
-<script src="app-android.js?v=2.9.306" defer></script>
+<script src="app-android.js?v=2.9.307" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:wght@700;800&family=Cinzel:wght@700;800;900&family=Montserrat:wght@600;700&display=swap" rel="stylesheet">
-<script src="spap-natal.js?v=2"></script>
+<script src="spap-leve.js?v=1"></script>
+<script src="spap-natal.js?v=3"></script>
 </head>
 <body>
 <script>
@@ -1822,7 +1829,7 @@ html.escuro #gc-modal{filter:invert(1) hue-rotate(180deg);}
 <script src="spap-pc.js?v=1" defer></script>
 <script src="spap-contador.js?v=1"></script>
 <script src="spap-alertas.js?v=2"></script>
-<script src="spap-vidro.js?v=9"></script>
+<script src="spap-vidro.js?v=10"></script>
 <script src="spap-personalizar.js?v=7"></script>
 <script>
 // Alertas do sistema (irregularidades) — sino no topo do Monitor
@@ -2580,7 +2587,7 @@ function mostrarLojaEmCache() {
 }
 // só registos das lojas normais (no modo «Todas as Lojas» do Super Admin)
 function _soLojas(lista) { const ok = new Set((todasLojas || []).map(l => String(l.id))); return (lista || []).filter(x => ok.has(String(x.loja_id))); }
-// ===== TRÁFEGO MÍNIMO (v2.9.306) =====
+// ===== TRÁFEGO MÍNIMO (v2.9.307) =====
 // Vendas: o histórico fica guardado no aparelho e, de cada vez, só se pedem as vendas NOVAS (as vendas nunca
 // mudam depois de gravadas). De 5 em 5 min uma verificação leve (só uma contagem) confirma que nada falta.
 // Produtos: só texto + URL da foto e, depois da 1.ª vez, só o que mudou (com o SQL v2.9.296; sem ele, como antes).
@@ -6559,7 +6566,7 @@ async function verificarAppAuto() {
   } catch (e) {}
 }
 // ===== AUTO-ATUALIZACAO (deteta nova versao no deploy) =====
-const MONITOR_VERSAO = '2.9.306';
+const MONITOR_VERSAO = '2.9.307';
 async function verificarAtualizacaoMonitor() {
   try {
     const res = await fetch('version.json?nocache=' + Date.now(), { cache: 'no-store' });

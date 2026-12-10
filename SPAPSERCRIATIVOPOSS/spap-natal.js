@@ -168,6 +168,7 @@
 
   function nevar(host, o) {
     if (!host || host.__spapNeve) return;
+    if (doc.classList.contains('spap-leve')) return;          // «Modo leve»: sem neve (o chapéu fica)
     o = o || {};
     var fixo = host === document.body;
     var cv = document.createElement('canvas');
@@ -278,6 +279,11 @@
     }
   }
 
+  // «Modo leve» ligado depois de abrir: a neve sai e a animação pára
+  window.addEventListener('spap-leve', function () {
+    campos.forEach(function (c) { try { c.cv.remove(); delete c.host.__spapNeve; c.host.classList.remove('spap-neve-host'); if (ro) ro.unobserve(c.host); if (io) io.unobserve(c.host); } catch (e) {} });
+    campos = []; if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+  });
   aplicar();
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { aplicar(); arrancar(); } });
   // quando fecham as definições (def-aberta) a neve volta

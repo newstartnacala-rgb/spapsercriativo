@@ -8,7 +8,7 @@
 <script>
   // Painel sempre na versão mais recente: se o aparelho mostrar uma cópia antiga, recarrega a nova
   (function () {
-    var VER = '2.9.306';
+    var VER = '2.9.307';
     try {
       fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
         var nova = j && j.versao; if (!nova || nova === VER) return;
@@ -1446,7 +1446,7 @@ async function guardarMetodos() {
 .ad-vidro.on .ad-sw{background:linear-gradient(90deg,#38bdf8,#818cf8);}
 .ad-vidro.on .ad-sw::after{transform:translateX(14px);}
 </style>
-<script src="spap-vidro.js?v=9"></script>
+<script src="spap-vidro.js?v=10"></script>
 <script>
 // Modo vidro do Painel de Administração
 function adVidroPintar(){ var on=!!(window.spapVidro&&spapVidro.ligado()), b=document.getElementById('ad-vidro'); if(!b) return; b.classList.toggle('on',on); b.setAttribute('aria-checked',on); }

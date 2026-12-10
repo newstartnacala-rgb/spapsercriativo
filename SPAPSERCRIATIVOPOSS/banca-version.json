@@ -1,8 +1,8 @@
 {
-  "versao": "3.7.82",
+  "versao": "3.7.83",
   "data": "2026-12-10",
   "novidades": [
-    "Registo sem código por email: a conta é criada e entra logo; quem ficou preso no código entra com a mesma senha e termina o registo."
+    "Modo leve automático para aparelhos com pouca memória: sem animações decorativas nem desfoque (as funções ficam iguais); corrigido um ciclo do efeito de vidro que gastava processador em todos os aparelhos."
   ],
   "melhorias": [
     "Definições do Monitor da Banca: nova opção «Visitar o website»",

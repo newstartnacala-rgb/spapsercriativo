@@ -75,6 +75,9 @@
     return null;
   }
   // blocos brancos dentro da caixa (cartões internos, listas) → meio-transparentes
+  // só mexe nas classes quando há mesmo diferença: mexer à toa dispara o vigia outra vez (ciclo sem fim)
+  function _cAdd(e, c) { if (e && !e.classList.contains(c)) e.classList.add(c); }
+  function _cTira(e, c) { if (e && e.classList.contains(c)) e.classList.remove(c); }
   function dentro(cx, pagina) {
     var l = cx.querySelectorAll('div,section,label,li,ul,aside,header,footer,button,a');
     for (var i = 0; i < l.length && i < 500; i++) {
@@ -84,8 +87,8 @@
       var m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(cs.backgroundColor || '');
       if (!(m && +m[1] > 225 && +m[2] > 225 && +m[3] > 225)) continue;   // só os blocos brancos/claros
       // numa página inteira, os contentores da largura toda ficam limpos (sem caixa); barras fixas ficam em vidro
-      if (pagina && e.getBoundingClientRect().width >= innerWidth * 0.97 && cs.position !== 'sticky' && cs.position !== 'fixed') e.classList.add('sv-limpo');
-      else e.classList.add('sv-dentro');
+      if (pagina && e.getBoundingClientRect().width >= innerWidth * 0.97 && cs.position !== 'sticky' && cs.position !== 'fixed') _cAdd(e, 'sv-limpo');
+      else _cAdd(e, 'sv-dentro');
     }
   }
   function marcar() {
@@ -103,22 +106,22 @@
         // (decide só uma vez: depois de marcado, o nosso próprio fundo não conta como «opaco»)
         if (!e.classList.contains('sv-fundo') && (e.classList.contains('sv-pagina') || (opaco(cs) && e.children.length))) {
           // página de ecrã inteiro (sub-painéis, ecrãs de gestão): fundo da tela inicial e blocos em vidro
-          e.classList.remove('sv-fundo'); e.classList.add('sv-pagina');
-          var errados = e.querySelectorAll('.sv-caixa'); for (var k = 0; k < errados.length; k++) { if (getComputedStyle(errados[k]).position !== 'fixed') errados[k].classList.remove('sv-caixa'); }
+          _cTira(e, 'sv-fundo'); _cAdd(e, 'sv-pagina');
+          var errados = e.querySelectorAll('.sv-caixa'); for (var k = 0; k < errados.length; k++) { if (getComputedStyle(errados[k]).position !== 'fixed') _cTira(errados[k], 'sv-caixa'); }
           dentro(e, true);
         } else {
           // janela com fundo escurecido: o fundo passa a ser o da tela inicial e a caixa fica em vidro
-          e.classList.add('sv-fundo');
-          var cx = caixaDe(e); if (cx && !cx.closest('.sv-pagina')) { cx.classList.add('sv-caixa'); dentro(cx); }
+          _cAdd(e, 'sv-fundo');
+          var cx = caixaDe(e); if (cx && !cx.closest('.sv-pagina')) { _cAdd(cx, 'sv-caixa'); dentro(cx); }
         }
       } else if (cs.position === 'fixed' && opaco(cs) && r.width > 160 && r.height > 90 && !e.closest('#modo2-app')) {
-        e.classList.add('sv-caixa'); dentro(e);   // folhas que sobem de baixo, menus soltos, avisos grandes
+        _cAdd(e, 'sv-caixa'); dentro(e);   // folhas que sobem de baixo, menus soltos, avisos grandes
       }
     }
   }
   // cabeçalhos com letra branca vivem do seu fundo de cor: nunca os pôr em vidro (a letra deixaria de se ler)
   function letraClara(e) { var m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(getComputedStyle(e).color || ''); return !!m && (0.299 * m[1] + 0.587 * m[2] + 0.114 * m[3]) > 215; }
-  function limparClaros() { var l = document.querySelectorAll('.sv-caixa,.sv-dentro'); for (var i = 0; i < l.length; i++) { if (!l[i].closest('#gd-pers') && letraClara(l[i])) l[i].classList.remove('sv-caixa', 'sv-dentro'); } }
+  function limparClaros() { var l = document.querySelectorAll('.sv-caixa,.sv-dentro'); for (var i = 0; i < l.length; i++) { if (!l[i].closest('#gd-pers') && letraClara(l[i])) _cTira(l[i], 'sv-caixa'), _cTira(l[i], 'sv-dentro'); } }
   var _t = null;
   function agendar() { if (_t) return; _t = setTimeout(function () { _t = null; try { marcar(); limparClaros(); } catch (e) {} }, 80); }
 
@@ -131,8 +134,8 @@
   var BARRAS = APP === 'admin' ? '.ad-acoes' : APP === 'bancapdv' ? '.topo,.tp-acoes' : APP === 'banca' ? '.tela > .topo,.nav,.tp-acoes' : '#app .topbar,.bottom-nav,.nav-bottom,.nav-tabs';
   function marcarMonitor() {
     if (APP === 'pdv' || !document.body || !document.body.classList.contains('sv')) return;
-    try { document.querySelectorAll(CARTOES).forEach(function (e) { if (letraClara(e) || (e.firstElementChild && letraClara(e.firstElementChild) && e.firstElementChild.textContent.trim())) e.classList.remove('sv-cartao'); else e.classList.add('sv-cartao'); }); } catch (e) {}
-    try { document.querySelectorAll(BARRAS).forEach(function (e) { e.classList.add('sv-barra'); }); } catch (e) {}
+    try { document.querySelectorAll(CARTOES).forEach(function (e) { if (letraClara(e) || (e.firstElementChild && letraClara(e.firstElementChild) && e.firstElementChild.textContent.trim())) _cTira(e, 'sv-cartao'); else _cAdd(e, 'sv-cartao'); }); } catch (e) {}
+    try { document.querySelectorAll(BARRAS).forEach(function (e) { _cAdd(e, 'sv-barra'); }); } catch (e) {}
   }
 
   function aplicar(on) {

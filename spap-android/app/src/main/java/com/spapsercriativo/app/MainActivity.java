@@ -996,6 +996,25 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String tipoApp() { return BuildConfig.APP_TIPO; }
 
         @JavascriptInterface public void instalarApp(String url) { ui.post(() -> MainActivity.this.instalarApp(url)); }
+
+        // Memória do telemóvel: as páginas ligam o «Modo leve» nos aparelhos fracos
+        @JavascriptInterface public String memoria() {
+            try {
+                android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+                android.app.ActivityManager.MemoryInfo mi = new android.app.ActivityManager.MemoryInfo();
+                am.getMemoryInfo(mi);
+                return "{\"totalMB\":" + (mi.totalMem / 1048576L) + ",\"livreMB\":" + (mi.availMem / 1048576L)
+                    + ",\"baixa\":" + am.isLowRamDevice() + ",\"aperto\":" + mi.lowMemory + "}";
+            } catch (Exception e) { return "{}"; }
+        }
+    }
+
+    // O sistema avisa que a memória está a acabar: a página passa ao «Modo leve» na hora
+    @Override public void onTrimMemory(int nivel) {
+        super.onTrimMemory(nivel);
+        if (nivel >= TRIM_MEMORY_RUNNING_LOW && web != null) {
+            try { web.evaluateJavascript("window.spapLeve && spapLeve.ligar('memoria')", null); } catch (Exception e) {}
+        }
     }
 
     // ------------------------------------------------------------------ utilitários
