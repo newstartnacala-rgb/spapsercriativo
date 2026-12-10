@@ -59,15 +59,18 @@
       if (a == null) return m;
       var v = /%$/.test(a) ? parseFloat(a) / 100 : parseFloat(a);
       if (v >= 0.9) return m;
+      // véus escuros por trás de janelas e menus (ex.: rgba(10,16,30,.26)) ficam como estão: só os painéis ganham fundo
+      var lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+      if (lum < 0.4 && v < 0.5) return m;
       return 'rgba(' + r + ',' + g + ',' + b + ',' + Math.max(v, 0.94) + ')';
     });
   }
-  // a:hover, b::before  ->  a:hover:not(#v1):not(#v2):not(#v3), b:not(#v1):not(#v2):not(#v3)::before
+  // reescreve a lista de seletores (mantém a mesma força)
   function reforcar(sel) {
     var partes = [], prof = 0, ini = 0;
     for (var i = 0; i < sel.length; i++) { var ch = sel[i]; if (ch === '(') prof++; else if (ch === ')') prof--; else if (ch === ',' && !prof) { partes.push(sel.slice(ini, i)); ini = i + 1; } }
     partes.push(sel.slice(ini));
-    var mais = ':not(#v1):not(#v2):not(#v3)';
+    var mais = '';   // mesma força da regra original: ganha só por vir depois (as variantes de tema mais específicas continuam a mandar)
     return partes.map(function (p) { p = p.trim(); var k = p.indexOf('::'); return k >= 0 ? p.slice(0, k) + mais + p.slice(k) : p + mais; }).join(',');
   }
   var estiloVidro = null;
@@ -132,7 +135,7 @@
     LS.set('spap_leve_avisado', '1');
     var a = document.createElement('div'); a.id = 'spap-leve-aviso'; a.setAttribute('role', 'status');
     a.innerHTML = '<span>⚡ Modo leve ligado: este aparelho tem pouca memória, por isso o sistema ficou mais leve.</span><button type="button">Desligar</button>';
-    a.querySelector('button').onclick = function () { spapLeve.desligar(true); };
+    a.querySelector('button').onclick = function () { desligar(true); };
     document.body.appendChild(a);
     setTimeout(function () { try { a.remove(); } catch (e) {} }, 7000);
   }
@@ -155,10 +158,25 @@
     };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pronto); else pronto();
     try { window.dispatchEvent(new CustomEvent('spap-leve', { detail: { motivo: motivo } })); } catch (e) {}
+    pintar();
   }
   function desligar(lembrar) {
     if (lembrar) { LS.set('spap_leve', '0'); LS.set('spap_leve_auto', null); }
-    location.reload();
+    if (!ligado) { pintar(); return; }
+    ligado = false;
+    doc.classList.remove('spap-leve');
+    document.removeEventListener('animationstart', aoComecar, true);
+    document.removeEventListener('animationiteration', aoComecar, true);
+    if (obs) { obs.disconnect(); obs = null; }
+    ['spap-leve-css', 'spap-leve-vidro'].forEach(function (id) { var e = document.getElementById(id); if (e) e.remove(); });
+    estiloVidro = null;
+    var av = document.getElementById('spap-leve-aviso'); if (av) av.remove();
+    // as animações que estavam paradas voltam a andar (sem recarregar a página: o carrinho não se perde)
+    var st = document.createElement('style'); st.textContent = '*,*::before,*::after{animation-name:none!important}';
+    (document.head || doc).appendChild(st); void doc.offsetHeight; getComputedStyle(doc).color;
+    requestAnimationFrame(function () { st.remove(); });
+    try { window.dispatchEvent(new CustomEvent('spap-leve-off')); } catch (e) {}
+    pintar();
   }
 
   // ---------- medição: o aparelho aguenta? (uma vez, depois da abertura) ----------
@@ -179,10 +197,82 @@
     requestAnimationFrame(passo);
   }
 
+  // ---------- interruptor «Modo leve» nas Definições (engrenagem + interruptor) ----------
+  var CSS_SW = '' +
+    '.slv{display:flex;align-items:center;gap:12px;padding:12px;margin:0 0 12px;border-radius:16px;background:#fff;border:1.5px solid #e2e8f0;cursor:pointer;user-select:none;-webkit-user-select:none;text-align:left;width:100%;box-sizing:border-box;font:inherit;color:#0f172a;-webkit-tap-highlight-color:transparent;}' +
+    '.slv:focus-visible{outline:3px solid rgba(37,99,235,.35);outline-offset:2px;}' +
+    '.slv.on{border-color:#f59e0b;}' +
+    '.slv-eng{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:linear-gradient(135deg,#f8fafc,#e2e8f0);color:#334155;flex-shrink:0;transition:transform .5s cubic-bezier(.3,1.3,.5,1),background .2s;}' +
+    '.slv.on .slv-eng{transform:rotate(180deg);background:linear-gradient(135deg,#fde68a,#fbbf24 55%,#f59e0b);color:#1f2937;}' +
+    '.slv-t{flex:1;min-width:0;}.slv-t b{display:block;font-size:14px;color:#0f172a;}.slv-t small{display:block;font-size:12px;color:#64748b;margin-top:2px;line-height:1.4;}' +
+    '.slv-sw{position:relative;width:46px;height:27px;border-radius:999px;background:#cbd5e1;flex-shrink:0;transition:background .2s;}' +
+    '.slv-sw:after{content:"";position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.2);transition:left .2s;}' +
+    '.slv.on .slv-sw{background:#f59e0b;}.slv.on .slv-sw:after{left:22px;}' +
+    /* escuro (Banca/Monitor em modo escuro, Loja escura) */
+    'html.dark .slv,body.escuro .slv,body.dark .slv,body.m2-escuro .slv,body.banca-escuro .slv{background:#1e293b;border-color:#334155;color:#e2e8f0;}' +
+    'html.dark .slv-t b,body.escuro .slv-t b,body.dark .slv-t b,body.m2-escuro .slv-t b,body.banca-escuro .slv-t b{color:#f1f5f9;}' +
+    /* na barra lateral da Loja: mais compacto */
+    '.slv.slv-compacto{padding:9px 10px;margin:4px 0 10px;border-radius:12px;gap:10px;}.slv.slv-compacto .slv-eng{width:34px;height:34px;border-radius:10px;}.slv.slv-compacto .slv-t b{font-size:13px;}.slv.slv-compacto .slv-t small{font-size:11px;}' +
+    '.slv.slv-compacto .slv-sw{width:40px;height:23px;}.slv.slv-compacto .slv-sw:after{width:17px;height:17px;}.slv.on.slv-compacto .slv-sw:after{left:20px;}';
+  var ENG = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
+
+  function pintar() {
+    var fraco = !!motivoAparelho();
+    document.querySelectorAll('.slv').forEach(function (b) {
+      b.classList.toggle('on', ligado); b.setAttribute('aria-checked', ligado ? 'true' : 'false');
+      var t = b.querySelector('.slv-txt'); if (!t) return;
+      t.textContent = ligado ? 'Ligado — mais leve, funções iguais.'
+        : (fraco ? 'Desligado — recomendado neste aparelho.' : 'Desligado — com animações e efeitos.');
+    });
+  }
+  function trocar() {
+    if (ligado) { desligar(true); aviso2('Modo leve desligado'); }
+    else { LS.set('spap_leve', '1'); ligar('ligado à mão'); aviso2('⚡ Modo leve ligado'); }
+  }
+  // confirmação curta (usa o aviso da própria página se existir)
+  function aviso2(txt) {
+    try { if (typeof window.toast === 'function') { window.toast(txt, 'ok'); return; } } catch (e) {}
+    try { if (typeof window.mostrarToast === 'function') { window.mostrarToast(txt); return; } } catch (e) {}
+  }
+  function interruptor(compacto) {
+    var b = document.createElement('div');
+    b.className = 'slv' + (compacto ? ' slv-compacto' : ''); b.setAttribute('role', 'switch'); b.tabIndex = 0;
+    b.innerHTML = '<span class="slv-eng">' + ENG + '</span><span class="slv-t"><b>Modo leve</b><small class="slv-txt"></small></span><i class="slv-sw"></i>';
+    b.addEventListener('click', function (e) { e.stopPropagation(); trocar(); });
+    b.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); trocar(); } });
+    return b;
+  }
+  // põe o interruptor nas Definições de cada app (Loja, Monitor, Banca, Monitor da Banca)
+  function montar() {
+    if (!document.getElementById('spap-leve-sw-css')) { var c = document.createElement('style'); c.id = 'spap-leve-sw-css'; c.textContent = CSS_SW; (document.head || doc).appendChild(c); }
+    var feito = false;
+    var bvd = document.getElementById('bvd');                                   // Banca: logo a seguir ao «Modo vidro»
+    if (bvd && !document.querySelector('#folha-definicoes .slv')) { bvd.parentNode.insertBefore(interruptor(), bvd.nextSibling); feito = true; }
+    var bmc = document.querySelector('#folha-definicoes .conteudo');            // Monitor da Banca: no topo das Definições
+    if (!bvd && bmc && !bmc.querySelector('.slv')) { bmc.insertBefore(interruptor(), bmc.firstChild); feito = true; }
+    var dl = document.querySelector('#def-sheet .def-lista');                   // Monitor: a seguir ao «Modo escuro»
+    if (dl && !dl.querySelector('.slv')) {
+      var esc = document.getElementById('def-escuro-sw'); var depois = esc && esc.closest('.def-item');
+      var it = interruptor(); it.style.margin = '6px 0';
+      if (depois && depois.nextSibling) dl.insertBefore(it, depois.nextSibling); else dl.insertBefore(it, dl.firstChild);
+      feito = true;
+    }
+    var m2 = document.getElementById('m2-def-painel');                          // Loja: barra lateral → Definições
+    if (m2 && !m2.querySelector('.slv')) {
+      var tits = m2.querySelectorAll('.m2-def-titulo'), op = null;
+      for (var i = 0; i < tits.length; i++) if (/Op/.test(tits[i].textContent)) op = tits[i];
+      m2.insertBefore(interruptor(true), op ? op.nextSibling : null); feito = true;
+    }
+    if (feito) pintar();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', montar); else montar();
+  setTimeout(montar, 2500);
+
   window.spapLeve = {
     ligar: function (porque) { ligar(porque || 'manual'); if ((porque || 'manual') === 'manual') LS.set('spap_leve', '1'); },
     desligar: desligar,
     ativo: function () { return ligado; },
+    trocar: trocar, montar: montar, interruptor: interruptor,
     motivo: function () { return motivo; }
   };
 

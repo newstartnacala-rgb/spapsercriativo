@@ -284,6 +284,8 @@
     campos.forEach(function (c) { try { c.cv.remove(); delete c.host.__spapNeve; c.host.classList.remove('spap-neve-host'); if (ro) ro.unobserve(c.host); if (io) io.unobserve(c.host); } catch (e) {} });
     campos = []; if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
   });
+  // «Modo leve» desligado nas Definições: a neve volta logo
+  window.addEventListener('spap-leve-off', function () { if (fase && document.body) { decorar(); arrancar(); } });
   aplicar();
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { aplicar(); arrancar(); } });
   // quando fecham as definições (def-aberta) a neve volta
