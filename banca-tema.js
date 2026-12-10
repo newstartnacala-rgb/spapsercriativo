@@ -564,17 +564,22 @@
       var t = Date.now() - t0; if (t >= MAX) { pintar(96, 'Quase pronto…'); return; }
       atual = 96 * (1 - Math.pow(1 - t / MAX, 1.7)); pintar(atual);
     }, 60);
+    var fim = null, okFim = null;
     function terminar() {
-      if (fechado) return; fechado = true;
+      if (fechado) return fim; fechado = true;
       var espera = Math.max(400, MIN - (Date.now() - t0));
       alvoFim = { de: atual, ini: Date.now(), dur: espera };
+      fim = new Promise(function (ok) { okFim = ok; });
       setTimeout(function () {
         clearInterval(relogio); pintar(100, 'Pronto!');
         setTimeout(function () { tc.classList.add('tc-partir'); }, 160);
         setTimeout(function () { tc.classList.add('tc-sair'); }, 560);
-        setTimeout(function () { aSair = true; tc.style.display = 'none'; }, 920);
+        setTimeout(function () { aSair = true; tc.style.display = 'none'; okFim(); }, 920);
       }, espera);
+      return fim;
     }
+    // Para quem quer mostrar algo por cima (código de acesso): espera que a apresentação corra até ao fim
+    window.spapEsperarApresentacao = function () { return aSair ? Promise.resolve() : terminar(); };
     // a página esconde o ecrã quando os dados chegam: em vez de sumir de repente, a barra termina e o carrinho parte
     new MutationObserver(function () {
       if (aSair) return;

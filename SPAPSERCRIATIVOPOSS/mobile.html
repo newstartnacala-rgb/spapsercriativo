@@ -114,9 +114,10 @@
 </style>
 <link rel="apple-touch-icon" href="ios-banca-180.png">
 <meta name="apple-mobile-web-app-title" content="Banca e Vendas">
-<link rel="stylesheet" href="banca-tema.css?v=3.7.80">
-<script src="banca-tema.js?v=3.7.80" defer></script>
-<script src="app-android.js?v=3.7.80" defer></script>
+<link rel="stylesheet" href="banca-tema.css?v=3.7.81">
+<script src="banca-tema.js?v=3.7.81" defer></script>
+<script src="app-android.js?v=3.7.81" defer></script>
+<script src="spap-natal.js?v=2"></script>
 </head>
 <body>
 
@@ -489,8 +490,10 @@ function pedirCodigoBalconista(){
   try { if (sessionStorage.getItem('banca_vend_ok')==='1') { _codBalcAtivo(sessionStorage.getItem('banca_vend')||''); return; } } catch(e){}
   document.getElementById('cb-erro').style.display='none';
   document.getElementById('cb-input').value='';
-  document.getElementById('tela-codigo').style.display='flex';
-  setTimeout(()=>{ try{ document.getElementById('cb-input').focus(); }catch(e){} }, 200);
+  const mostrar=()=>{ document.getElementById('tela-codigo').style.display='flex'; setTimeout(()=>{ try{ document.getElementById('cb-input').focus(); }catch(e){} }, 200); };
+  // a apresentação (carrinho a andar) corre do início ao fim; só depois aparece o código
+  const ap=document.getElementById('carregando');
+  if (window.spapEsperarApresentacao && ap && ap.style.display!=='none') spapEsperarApresentacao().then(mostrar, mostrar); else mostrar();
 }
 function _codBalcAtivo(cod){
   sessao.vendedor = 'Balconista ' + cod;
@@ -1503,6 +1506,5 @@ html.escuro #toast-prod .tp-foto img{filter:invert(1) hue-rotate(180deg);}
 </style>
 <script src="spap-rolagem.js?v=2"></script>
 <script src="spap-teclado.js?v=2"></script>
-<script src="spap-natal.js?v=1" defer></script>
 </body>
 </html>

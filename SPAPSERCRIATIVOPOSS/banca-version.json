@@ -1,8 +1,8 @@
 {
-  "versao": "3.7.80",
+  "versao": "3.7.81",
   "data": "2026-12-10",
   "novidades": [
-    "Época festiva: chapéu de Natal em todos os carrinhos, neve no carrinho e «Feliz Natal»; de 26 a 31 «Festas Felizes»; a 1 de Janeiro tudo volta ao normal."
+    "A apresentação (carrinho a andar) corre agora do início ao fim (0% → 100%, o carrinho parte) e só depois aparece o código do balconista/PIN; o carrinho já tem chapéu e neve desde o primeiro instante."
   ],
   "melhorias": [
     "Definições do Monitor da Banca: nova opção «Visitar o website»",

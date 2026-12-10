@@ -223,13 +223,17 @@
     if (window.MutationObserver) { var m = new MutationObserver(function () { chapeuNoEmoji(el); }); m.observe(el, { childList: true, subtree: true, characterData: true }); vigias.push(m); }
   }
 
+  function decorarCenas() {
+    var q = function (s) { return document.querySelectorAll(s); };
+    q('.pc-cena').forEach(function (e) { if (e.querySelector('.pc-c')) { nevar(e, { frente: true, dens: 6, min: 45, max: 120, tam: [3.5, 9], vel: 1.1, cristais: .22 }); if (e.parentNode) seloSob(e); } });
+    q('.tc-cena').forEach(function (e) { if (e.querySelector('.tc-carro')) nevar(e, { frente: true, dens: 6, min: 45, max: 120, tam: [3.5, 9], vel: 1.1, cristais: .22 }); });
+    var tc = document.getElementById('tela-carregando');
+    if (tc) { var cena = tc.querySelector('.tc-cena'); if (cena) { nevar(tc, { dens: 0.9, min: 30, max: 120, tam: [3, 9], vel: 1, cristais: .15 }); selo(tc, cena); } }
+  }
   function decorar() {
     var q = function (s) { return document.querySelectorAll(s); };
+    decorarCenas();
     // cenas do carrinho a andar (entrada / registo / ecrã de abertura): MUITA neve à frente
-    q('.pc-cena').forEach(function (e) { nevar(e, { frente: true, dens: 6, min: 45, max: 120, tam: [3.5, 9], vel: 1.1, cristais: .22 }); seloSob(e); });
-    q('.tc-cena').forEach(function (e) { nevar(e, { frente: true, dens: 6, min: 45, max: 120, tam: [3.5, 9], vel: 1.1, cristais: .22 }); });
-    var tc = document.getElementById('tela-carregando');
-    if (tc) { nevar(tc, { dens: 0.9, min: 30, max: 120, tam: [3, 9], vel: 1, cristais: .15 }); var cena = tc.querySelector('.tc-cena'); if (cena) selo(tc, cena); }
     // páginas de entrada: neve suave por cima de tudo (não apanha cliques)
     if (document.querySelector('.pc-cena')) nevar(document.body, { dens: 0.3, min: 24, max: 90, tam: [3, 7], vel: .8, cristais: .14, alfa: .9 });
     // carrinho da venda: neve leve atrás dos produtos + grinalda de luzes
@@ -264,7 +268,14 @@
     if (!sprites) sprites = criarSprites();
     // pré-carrega as imagens novas (troca sem piscar)
     [fase === 'natal' ? 'cart-natal.png' : 'cart-festas.png', fase === 'natal' ? 'chapeu-natal.png' : 'chapeu-festas.png'].forEach(function (n) { var i = new Image(); i.src = BASE + 'icons3d/' + n; });
-    if (document.body) decorar(); else document.addEventListener('DOMContentLoaded', decorar);
+    if (document.readyState !== 'loading') decorar();
+    else {
+      // carregado no <head>: decora as cenas (ecrã de apresentação, entrada) logo que aparecem,
+      // para o carrinho ter chapéu e neve desde o primeiro instante até ao fim
+      var mo = window.MutationObserver ? new MutationObserver(function () { if (document.body) decorarCenas(); }) : null;   // antes de pintar
+      if (mo) mo.observe(doc, { childList: true, subtree: true });
+      document.addEventListener('DOMContentLoaded', function () { if (mo) mo.disconnect(); decorar(); });
+    }
   }
 
   aplicar();

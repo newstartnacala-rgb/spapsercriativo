@@ -94,9 +94,10 @@
   .gp-cod input.lido{border-color:#16a34a !important;box-shadow:0 0 0 4px rgba(22,163,74,.22) !important}
   .gp-cod-dica{font-size:12.5px;color:var(--suave,#64748b);margin:0 2px 14px}
 </style>
-<link rel="stylesheet" href="banca-tema.css?v=3.7.80">
-<script src="banca-tema.js?v=3.7.80" defer></script>
-<script src="app-android.js?v=3.7.80" defer></script>
+<link rel="stylesheet" href="banca-tema.css?v=3.7.81">
+<script src="banca-tema.js?v=3.7.81" defer></script>
+<script src="app-android.js?v=3.7.81" defer></script>
+<script src="spap-natal.js?v=2"></script>
 </head>
 <body>
 <div id="carregando" class="carregar tc-banca">
@@ -500,6 +501,8 @@ setTimeout(function(){ const c=document.getElementById('carregando'); if(c && c.
     window._bmPinHash = (membros[0].lojas && membros[0].lojas.pin_monitor) || '';
     try{ if(window._bmPinHash) localStorage.setItem('bm_pin_'+sessao.lojaId, window._bmPinHash); else if(navigator.onLine===false) window._bmPinHash=localStorage.getItem('bm_pin_'+sessao.lojaId)||''; }catch(e){}
     if(!window._souSuper && !spapEuSuper() && sessionStorage.getItem('bm_pin_ok_'+sessao.lojaId)!=='1'){
+      // a apresentação (carrinho a andar) termina primeiro; só depois aparece o código de acesso
+      if(window.spapEsperarApresentacao){ try{ await spapEsperarApresentacao(); }catch(e){} }
       document.getElementById('carregando').style.display='none';
       await bmPedirPin();
     }
@@ -1919,6 +1922,5 @@ document.querySelectorAll('.folha-fundo').forEach(f=>{ f.addEventListener('click
 .au2-leg{font-size:11.5px;color:#64748b;line-height:1.5;margin:4px 2px 0;}
 html.escuro .au2-res{filter:invert(1) hue-rotate(180deg);}
 </style>
-<script src="spap-natal.js?v=1" defer></script>
 </body>
 </html>

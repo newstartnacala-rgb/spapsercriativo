@@ -23,7 +23,7 @@ if (!Element.prototype.matches) { Element.prototype.matches = Element.prototype.
 <script src="supabase-js-2.84.0.js"></script>
 <script>if (typeof supabase === "undefined") document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.84.0/dist/umd/supabase.js"><\/script>');</script>
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="spap-leitor.js?v=2.9.304"></script>
+<script src="spap-leitor.js?v=2.9.305"></script>
 <script src="spap-video.js?v=2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js"></script>
 <style>
@@ -1139,9 +1139,10 @@ html.escuro #gc-modal{filter:invert(1) hue-rotate(180deg);}
   }
   try{ if(localStorage.getItem('monitor_escuro')==='1') document.documentElement.classList.add('escuro'); }catch(e){}
 </script>
-<script src="app-android.js?v=2.9.304" defer></script>
+<script src="app-android.js?v=2.9.305" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:wght@700;800&family=Cinzel:wght@700;800;900&family=Montserrat:wght@600;700&display=swap" rel="stylesheet">
+<script src="spap-natal.js?v=2"></script>
 </head>
 <body>
 <script>
@@ -1188,17 +1189,21 @@ html.escuro #gc-modal{filter:invert(1) hue-rotate(180deg);}
     atual = 96 * (1 - Math.pow(1 - t / MAX, 1.7));   // avança depressa no início e abranda perto do fim
     pintar(atual);
   }, 60);
+  var fim = null;   // promessa: resolve quando a apresentação terminou (barra a 100% e o carrinho já partiu)
   window.fecharTelaCarregando = function () {
-    if (fechado) return; fechado = true;
-    var tc = document.getElementById('tela-carregando'); if (!tc) { clearInterval(relogio); return; }
+    if (fim) return fim;
+    fechado = true;
+    var tc = document.getElementById('tela-carregando'); if (!tc || tc.style.display === 'none') { clearInterval(relogio); return (fim = Promise.resolve()); }
     var espera = Math.max(450, MIN - (Date.now() - t0));   // a barra corre até 100% neste tempo
     alvoFim = { de: atual, ini: Date.now(), dur: espera };
-    setTimeout(function () {
-      clearInterval(relogio); pintar(100, 'Pronto!');
-      setTimeout(function () { tc.classList.add('tc-partir'); }, 180);
-      setTimeout(function () { tc.classList.add('tc-sair'); }, 600);
-      setTimeout(function () { tc.style.display = 'none'; tc.classList.remove('tc-sair', 'tc-partir'); }, 980);
-    }, espera);
+    return (fim = new Promise(function (ok) {
+      setTimeout(function () {
+        clearInterval(relogio); pintar(100, 'Pronto!');
+        setTimeout(function () { tc.classList.add('tc-partir'); }, 180);
+        setTimeout(function () { tc.classList.add('tc-sair'); }, 600);
+        setTimeout(function () { tc.style.display = 'none'; tc.classList.remove('tc-sair', 'tc-partir'); ok(); }, 980);
+      }, espera);
+    }));
   };
 })();
 </script>
@@ -2063,12 +2068,12 @@ async function iniciar() {
     if (CATEGORIAS_POR_TIPO[_tipo]) CATEGORIAS_BASE = CATEGORIAS_POR_TIPO[_tipo];
   }
 
-  if (window.fecharTelaCarregando) fecharTelaCarregando(); else document.getElementById('tela-carregando').style.display = 'none';
+  const _fimApresentacao = window.fecharTelaCarregando ? fecharTelaCarregando() : (document.getElementById('tela-carregando').style.display = 'none', null);
 
-  // Se a loja tem PIN definido, pede-o antes de mostrar o monitor.
+  // Se a loja tem PIN definido, pede-o antes de mostrar o monitor (depois de a apresentação terminar).
   // O GERENTE não precisa do pin do dono — já foi aprovado pelo dono.
   if (window._lojaPin && !modoGeral && !modoGerente) {
-    pedirPinMonitor(iniciarMonitor);
+    Promise.resolve(_fimApresentacao).then(() => pedirPinMonitor(iniciarMonitor), () => pedirPinMonitor(iniciarMonitor));
   } else {
     iniciarMonitor();
   }
@@ -2575,7 +2580,7 @@ function mostrarLojaEmCache() {
 }
 // só registos das lojas normais (no modo «Todas as Lojas» do Super Admin)
 function _soLojas(lista) { const ok = new Set((todasLojas || []).map(l => String(l.id))); return (lista || []).filter(x => ok.has(String(x.loja_id))); }
-// ===== TRÁFEGO MÍNIMO (v2.9.304) =====
+// ===== TRÁFEGO MÍNIMO (v2.9.305) =====
 // Vendas: o histórico fica guardado no aparelho e, de cada vez, só se pedem as vendas NOVAS (as vendas nunca
 // mudam depois de gravadas). De 5 em 5 min uma verificação leve (só uma contagem) confirma que nada falta.
 // Produtos: só texto + URL da foto e, depois da 1.ª vez, só o que mudou (com o SQL v2.9.296; sem ele, como antes).
@@ -6554,7 +6559,7 @@ async function verificarAppAuto() {
   } catch (e) {}
 }
 // ===== AUTO-ATUALIZACAO (deteta nova versao no deploy) =====
-const MONITOR_VERSAO = '2.9.304';
+const MONITOR_VERSAO = '2.9.305';
 async function verificarAtualizacaoMonitor() {
   try {
     const res = await fetch('version.json?nocache=' + Date.now(), { cache: 'no-store' });
@@ -8712,6 +8717,5 @@ html.escuro #nb-lista img { filter:invert(1) hue-rotate(180deg); }
 </script>
 <script src="spap-rolagem.js?v=2"></script>
 <script src="spap-teclado.js?v=2"></script>
-<script src="spap-natal.js?v=1" defer></script>
 </body>
 </html>

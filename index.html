@@ -357,10 +357,11 @@ if (!Element.prototype.matches) { Element.prototype.matches = Element.prototype.
 /* Carrinho 3D (imagem) no lugar do emoji 🛒 — do MESMO tamanho do emoji (1,2 em), igual em Windows, Android, iPhone e tablets */
 .spap-carro{display:inline-block;width:1.2em;height:1.2em;object-fit:contain;vertical-align:-.2em;margin:0;pointer-events:none;user-select:none;-webkit-user-drag:none}
 </style>
-<script src="app-android.js?v=2.9.304" defer></script>
+<script src="app-android.js?v=2.9.305" defer></script>
 <style>/* a interface antiga nunca aparece: o ecrã antigo fica invisível até o novo abrir (sem piscar) */ body:not(.modo2) #tela-pdv { visibility:hidden !important; }</style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Sora:wght@700;800&display=swap" rel="stylesheet">
+<script src="spap-natal.js?v=2"></script>
 </head>
 <body>
 <script>
@@ -459,17 +460,21 @@ body.spap-leve #m2-grid .m2-card { animation: none !important; transition: none 
     pintar(atual);
   }, 60);
   setTimeout(function () { if (window.fecharTelaCarregando) window.fecharTelaCarregando(); }, 9000);
+  var fim = null;   // promessa: resolve quando a apresentação terminou (barra a 100% e o carrinho já partiu)
   window.fecharTelaCarregando = function () {
-    if (fechado) return; fechado = true;
-    var tc = document.getElementById('tela-carregando'); if (!tc) { clearInterval(relogio); return; }
+    if (fim) return fim;
+    fechado = true;
+    var tc = document.getElementById('tela-carregando'); if (!tc || tc.style.display === 'none') { clearInterval(relogio); return (fim = Promise.resolve()); }
     var espera = Math.max(450, MIN - (Date.now() - t0));   // a barra corre até 100% neste tempo
     alvoFim = { de: atual, ini: Date.now(), dur: espera };
-    setTimeout(function () {
-      clearInterval(relogio); pintar(100, 'Pronto!');
-      setTimeout(function () { tc.classList.add('tc-partir'); }, 180);
-      setTimeout(function () { tc.classList.add('tc-sair'); }, 600);
-      setTimeout(function () { tc.style.display = 'none'; tc.classList.remove('tc-sair', 'tc-partir'); }, 980);
-    }, espera);
+    return (fim = new Promise(function (ok) {
+      setTimeout(function () {
+        clearInterval(relogio); pintar(100, 'Pronto!');
+        setTimeout(function () { tc.classList.add('tc-partir'); }, 180);
+        setTimeout(function () { tc.classList.add('tc-sair'); }, 600);
+        setTimeout(function () { tc.style.display = 'none'; tc.classList.remove('tc-sair', 'tc-partir'); ok(); }, 980);
+      }, espera);
+    }));
   };
 })();
 </script>
@@ -5128,8 +5133,11 @@ async function scannerFechar() {
       _resolverVendedor = res;
       try { const l = document.getElementById('tv-loja'); if (l) l.textContent = (sessaoAtual && (sessaoAtual.nomeEmpresa || sessaoAtual.nomeLoja)) || 'Loja'; } catch (e) {}
       const t = document.getElementById('tela-vendedor');
-      t.style.display = 'flex';
-      setTimeout(() => document.getElementById('campo-vendedor-codigo').focus(), 200);
+      const mostrar = () => { t.style.display = 'flex'; setTimeout(() => document.getElementById('campo-vendedor-codigo').focus(), 200); };
+      // A apresentação (carrinho a andar) corre do início ao fim; só depois aparece o código do balconista
+      const tc = document.getElementById('tela-carregando');
+      if (tc && tc.style.display !== 'none' && window.fecharTelaCarregando) Promise.resolve(fecharTelaCarregando()).then(mostrar, mostrar);
+      else mostrar();
     });
   }
   // Lê os códigos actuais na base de dados (se o dono mudou, o antigo deixa de valer na hora)
@@ -6406,7 +6414,7 @@ async function scannerFechar() {
 
   // ===== SISTEMA DE ATUALIZAÇÃO AUTOMÁTICA =====
   // Versão instalada nesta build. Mantém em sincronia com version.json a cada deploy.
-  const VERSAO_ATUAL = '2.9.304';
+  const VERSAO_ATUAL = '2.9.305';
   // Funciona comparando version.json do servidor com a versão guardada no localStorage.
   // Quando fazes deploy novo no Vercel, só precisas de mudar o número em version.json.
   // O PDV detecta automaticamente e pede para atualizar — sem alterar o index.html.
@@ -8287,7 +8295,6 @@ body.modo2.gd:not(.gd-marfim) #modal-pagamento .nota-btn-full.pg-apagar, body.mo
   // (o estado é actualizado pelo calcularTroco; não é preciso ouvir os cliques — evitava-se assim a animação a disparar duas vezes)
 })();
 </script>
-<script src="spap-natal.js?v=1" defer></script>
 </body>
 </html>
 <script>
