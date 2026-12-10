@@ -35,6 +35,8 @@ let baseIdx = 0;
 // Faixa de cima: sem título nem nome — só a cor do topo da app e os botões _ ☐ ✕ do Windows
 const FAIXA = 32;
 let emEcraInteiro = false;
+let saindo = false;
+function alternarEcraInteiro() { if (win) win.setFullScreen(!win.isFullScreen()); }
 function wcApp() { return view ? view.webContents : (win && win.webContents); }
 
 function ehProprio(url) {
@@ -91,7 +93,14 @@ function criarJanela() {
   ['resize', 'maximize', 'unmaximize', 'restore'].forEach(ev => win.on(ev, () => setTimeout(ajustar, 0)));
   win.on('enter-full-screen', () => { emEcraInteiro = true; ajustar(); });
   win.on('leave-full-screen', () => { emEcraInteiro = false; ajustar(); });
-  win.once('ready-to-show', () => { win.maximize(); win.show(); ajustar(); });
+  // Abre a ocupar o ecrã TODO (sem faixa, sem título, sem barra de tarefas). F11 ou o botão direito alternam; a escolha fica guardada.
+  win.on('enter-full-screen', () => { if (conf.ecraInteiro === false) { conf.ecraInteiro = true; gravarConf(conf); } });
+  win.on('leave-full-screen', () => { if (!saindo) { conf.ecraInteiro = false; gravarConf(conf); } });
+  win.once('ready-to-show', () => {
+    win.maximize();
+    if (conf.ecraInteiro !== false) { emEcraInteiro = true; win.setFullScreen(true); }
+    win.show(); ajustar();
+  });
 
   const wc = view.webContents;
   // A faixa de cima toma a cor do topo da app (lida nos próprios píxeis: funciona com qualquer cor, tema ou degradê)
@@ -140,6 +149,7 @@ function criarJanela() {
   wc.on('context-menu', (e, p) => menuDoRato(p));
 
   if (conf.app && APPS[conf.app]) abrirApp(conf.app); else abrirEscolha();
+  win.on('close', () => { saindo = true; });
   win.on('closed', () => { win = null; });
 }
 
@@ -168,7 +178,8 @@ function montarMenu() {
       { label: 'Diminuir', accelerator: 'CmdOrCtrl+-', click: () => { const w = wcApp(); if (w) w.setZoomLevel(w.getZoomLevel() - 0.5); } },
       { label: 'Tamanho normal', accelerator: 'CmdOrCtrl+0', click: () => { const w = wcApp(); if (w) w.setZoomLevel(0); } },
       { type: 'separator' },
-      { label: 'Ecrã inteiro', role: 'togglefullscreen', accelerator: 'F11' },
+      { label: 'Ecrã inteiro', accelerator: 'F11', click: alternarEcraInteiro },
+      { label: 'Minimizar', accelerator: 'CmdOrCtrl+M', click: () => win && win.minimize() },
       { label: 'Ferramentas (suporte técnico)', accelerator: 'CmdOrCtrl+Shift+I', click: () => wcApp() && wcApp().toggleDevTools() }
     ] }
   ]);
@@ -181,10 +192,14 @@ function menuDoRato(p) {
   t.push(
     { label: 'Abrir', submenu: itensApp() },
     { label: 'Recarregar', click: () => wcApp().reload() },
-    { label: 'Ecrã inteiro', click: () => win.setFullScreen(!win.isFullScreen()) },
+    { type: 'separator' },
+    { label: win && win.isFullScreen() ? 'Sair do ecrã inteiro  (F11)' : 'Ecrã inteiro  (F11)', click: alternarEcraInteiro },
+    { label: 'Minimizar', click: () => win && win.minimize() },
     { type: 'separator' },
     { label: 'Procurar actualizações', click: () => procurarAtualizacoes(true) },
-    { label: 'Sobre o SPAP Sercriativo', click: sobre }
+    { label: 'Sobre o SPAP Sercriativo', click: sobre },
+    { type: 'separator' },
+    { label: 'Fechar o SPAP', click: () => { saindo = true; app.quit(); } }
   );
   Menu.buildFromTemplate(t).popup({ window: win });
 }
@@ -217,7 +232,7 @@ function avisarPronta() {
     buttons: ['Reiniciar e actualizar', 'Mais tarde'], defaultId: 0, cancelId: 1,
     message: 'Há uma versão nova do SPAP Sercriativo' + (ultimaVersao ? ' (' + ultimaVersao + ')' : '') + '.',
     detail: 'As vendas por enviar ficam guardadas. Se escolher «Mais tarde», a actualização instala-se sozinha quando fechar a app.'
-  }).then(r => { if (r.response === 0) setImmediate(() => autoUpdater.quitAndInstall(true, true)); });
+  }).then(r => { if (r.response === 0) { saindo = true; } if (r.response === 0) setImmediate(() => autoUpdater.quitAndInstall(true, true)); });
 }
 function iniciarAtualizacoes() {
   if (!autoUpdater || !app.isPackaged) return;
@@ -260,5 +275,6 @@ if (!app.requestSingleInstanceLock()) {
     criarJanela();
     iniciarAtualizacoes();
   });
+  app.on('before-quit', () => { saindo = true; });
   app.on('window-all-closed', () => app.quit());
 }
