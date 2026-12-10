@@ -1,10 +1,9 @@
 {
-  "versao": "2.9.302",
+  "versao": "2.9.303",
   "data": "2026-12-10",
   "novidades": [
-    "Videochamadas entre o Monitor e a Loja: cartão na aba Loja do Monitor e no Menu da Loja",
-    "Lista de produtos do Monitor abre na hora, mesmo com milhares de produtos",
-    "Leitor de códigos de barras: escolhe sempre o produto com o código exacto"
+    "Videochamada: ícone próprio na aba Loja do Monitor (mostra se a Loja está online)",
+    "Na Loja, a videochamada fica numa janela pequena no canto: o vendedor continua a vender"
   ],
   "melhorias": [
     "Definições do Monitor: nova opção «Visitar o website»",

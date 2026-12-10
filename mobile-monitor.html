@@ -89,10 +89,14 @@
   .seg-atual span{font-size:20px;} .seg-atual small{display:block;font-size:11px;color:#64748b;font-weight:700;text-transform:uppercase;letter-spacing:.03em;}
   .seg-atual b{display:block;font-size:14.5px;color:var(--nv);word-break:break-all;}
   .seg-nota{font-size:12px;color:#94a3b8;text-align:center;margin-top:10px;}
+  .gp-cod{margin:0 0 6px}
+  .gp-cod input{flex:1;min-width:0;font-size:17px;letter-spacing:.04em;background-image:none !important;padding-left:14px !important;transition:box-shadow .25s,border-color .25s}
+  .gp-cod input.lido{border-color:#16a34a !important;box-shadow:0 0 0 4px rgba(22,163,74,.22) !important}
+  .gp-cod-dica{font-size:12.5px;color:var(--suave,#64748b);margin:0 2px 14px}
 </style>
-<link rel="stylesheet" href="banca-tema.css?v=3.7.78">
-<script src="banca-tema.js?v=3.7.78" defer></script>
-<script src="app-android.js?v=3.7.78" defer></script>
+<link rel="stylesheet" href="banca-tema.css?v=3.7.79">
+<script src="banca-tema.js?v=3.7.79" defer></script>
+<script src="app-android.js?v=3.7.79" defer></script>
 </head>
 <body>
 <div id="carregando" class="carregar tc-banca">
@@ -336,6 +340,10 @@
       <div class="gp-foto-estado" id="gp-foto-estado"></div>
       <div class="gp-sec">Nome do produto</div>
       <div class="campo"><input id="gp-nome-in" type="text" maxlength="80" placeholder="Nome do produto" autocomplete="off"></div>
+      <div class="gp-sec">Código de barras</div>
+      <div class="barra-stock gp-cod"><input id="gp-codbarras" type="text" inputmode="numeric" maxlength="40" placeholder="Leia com o leitor ou a câmara 📷" autocomplete="off"><button type="button" onclick="scanCampo('gp-codbarras')" aria-label="Ler código de barras com a câmara" title="Ler com a câmara">📷</button></div>
+      <div id="scan-gp-codbarras" style="display:none;background:#000;border-radius:12px;overflow:hidden;margin:0 0 8px;"></div>
+      <div class="gp-cod-dica">Com um leitor USB/Bluetooth basta ler o código com esta janela aberta.</div>
       <div class="gp-sec">Stock</div>
       <div class="gp-modo" role="tablist">
         <button type="button" class="on" id="gp-m-add" onclick="gpModo('add')">Acrescentar</button>
@@ -703,6 +711,7 @@ function gerirProduto(id){
   _gpImg=undefined;
   document.getElementById('gp-img').innerHTML=p.imagem?'<img src="'+p.imagem+'" alt="">':'<span class="gp-sem-foto">📷<small>Sem foto</small></span>';
   document.getElementById('gp-nome-in').value=p.nome||'';
+  document.getElementById('gp-codbarras').value=p.codbarras||'';
   document.getElementById('gp-foto-rem').hidden=!p.imagem;
   document.getElementById('gp-foto-estado').textContent=p.imagem?'':'Este produto ainda não tem foto — tira uma ou escolhe da galeria.';
   ['gp-foto-cam','gp-foto-gal'].forEach(i=>{ document.getElementById(i).value=''; });
@@ -734,8 +743,14 @@ async function gpGuardar(){
   const nome=(document.getElementById('gp-nome-in').value||'').replace(/\s+/g,' ').trim();
   if(!nome){ toast('Escreva o nome do produto','erro'); return; }
   if(nome.toLowerCase()!==String(_gp.nome||'').toLowerCase() && produtos.some(x=>x.id!==_gp.id && String(x.nome||'').toLowerCase()===nome.toLowerCase())){ toast('Já existe um produto com esse nome','erro'); return; }
+  const cod=(document.getElementById('gp-codbarras').value||'').replace(/\s+/g,'').trim();
+  if(cod && cod!==String(_gp.codbarras||'')){
+    const outro=produtos.find(x=>x.id!==_gp.id && String(x.codbarras||'').toLowerCase()===cod.toLowerCase());
+    if(outro){ toast('Este código de barras já é do produto «'+outro.nome+'»','erro'); return; }
+  }
   const dados={ stock:novo, preco:preco, preco_compra:isNaN(compra)?null:compra };
   if(nome!==_gp.nome) dados.nome=nome;
+  if(cod!==String(_gp.codbarras||'')) dados.codbarras=cod||null;
   if(_gpImg!==undefined) dados.imagem=_gpImg;
   const b=document.getElementById('gp-guardar'); b.disabled=true; b.textContent='A guardar…';
   // foto: vai para o armazém (WebP leve); na base de dados fica só o endereço curto
@@ -1841,6 +1856,8 @@ document.querySelectorAll('.folha-fundo').forEach(f=>{ f.addEventListener('click
   function tratar(code, alvo){
     if(document.getElementById('bm-pin')) return false;
     const id=alvo&&alvo.id;
+    const fg=document.getElementById('folha-gerir');
+    if(!alvo && fg && fg.classList.contains('ativa')){ const c=document.getElementById('gp-codbarras'); if(c){ c.value=code; c.classList.add('lido'); setTimeout(()=>c.classList.remove('lido'),900); toast('✅ Código lido: '+code,'ok'); return true; } }
     if(id==='dsp-busca'){ dspAplicarCodigo(code); return true; }
     if(id==='inv-busca' || (!alvo && tela('inventario') && !folhaAberta())){ invAplicarCodigo(code); return true; }
     if(id==='busca-stock' || (!alvo && tela('produtos') && !folhaAberta())){ stockAplicarCodigo(code); return true; }

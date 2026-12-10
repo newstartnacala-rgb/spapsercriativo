@@ -1,9 +1,8 @@
 {
-  "versao": "3.7.78",
+  "versao": "3.7.79",
   "data": "2026-12-10",
   "novidades": [
-    "Leitor de código de barras (USB/Bluetooth e câmara) no Monitor da Banca: Stock, Inventário e Enviar despacho",
-    "Correcção: o leitor já não confunde produtos com códigos parecidos"
+    "Editar produto: campo «Código de barras» com leitor (USB/Bluetooth) e câmara 📷"
   ],
   "melhorias": [
     "Definições do Monitor da Banca: nova opção «Visitar o website»",

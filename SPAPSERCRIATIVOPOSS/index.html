@@ -357,7 +357,7 @@ if (!Element.prototype.matches) { Element.prototype.matches = Element.prototype.
 /* Carrinho 3D (imagem) no lugar do emoji 🛒 — do MESMO tamanho do emoji (1,2 em), igual em Windows, Android, iPhone e tablets */
 .spap-carro{display:inline-block;width:1.2em;height:1.2em;object-fit:contain;vertical-align:-.2em;margin:0;pointer-events:none;user-select:none;-webkit-user-drag:none}
 </style>
-<script src="app-android.js?v=2.9.302" defer></script>
+<script src="app-android.js?v=2.9.303" defer></script>
 <style>/* a interface antiga nunca aparece: o ecrã antigo fica invisível até o novo abrir (sem piscar) */ body:not(.modo2) #tela-pdv { visibility:hidden !important; }</style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Sora:wght@700;800&display=swap" rel="stylesheet">
@@ -1386,7 +1386,7 @@ body.spap-leve #m2-grid .m2-card { animation: none !important; transition: none 
 <script src="spap-erros.js?v=2"></script>
 <script src="supabase-config.js?v=7"></script>
 <script src="spap-fotos.js?v=1"></script>
-<script src="spap-video.js?v=1"></script>
+<script src="spap-video.js?v=2"></script>
 <script src="spap-atualizando.js?v=2"></script>
 <script src="spap-avisos.js?v=7"></script>
 <script src="spap-expirou.js?v=2"></script>
@@ -1938,7 +1938,8 @@ body.spap-leve #m2-grid .m2-card { animation: none !important; transition: none 
     try { if (navigator.onLine !== false) { const { data } = await supabaseClient.from('membros_loja').select('user_id,papel').eq('loja_id', sessaoAtual.lojaId).limit(50); const d = spapVideo.dono(data); if (d) dono = d; } } catch (e) {}
     if (!dono) return;
     const balcao = sessaoAtual.vendedorCodigo ? ('Balcão ' + sessaoAtual.vendedorCodigo) : 'Balcão';
-    spapVideo.iniciar({ lojaId: sessaoAtual.lojaId, userId: dono, papel: 'loja', nome: balcao, nomeLoja: sessaoAtual.nomeLoja });
+    // compacto: a chamada fica numa janela pequena no canto (o vendedor continua a vender)
+    spapVideo.iniciar({ lojaId: sessaoAtual.lojaId, userId: dono, papel: 'loja', nome: balcao, nomeLoja: sessaoAtual.nomeLoja, compacto: true });
     const el = document.getElementById('svc-cartao-loja'); if (el && !el.dataset.ok) { el.dataset.ok = '1'; spapVideo.cartao(el); }
   }
 
@@ -6405,7 +6406,7 @@ async function scannerFechar() {
 
   // ===== SISTEMA DE ATUALIZAÇÃO AUTOMÁTICA =====
   // Versão instalada nesta build. Mantém em sincronia com version.json a cada deploy.
-  const VERSAO_ATUAL = '2.9.302';
+  const VERSAO_ATUAL = '2.9.303';
   // Funciona comparando version.json do servidor com a versão guardada no localStorage.
   // Quando fazes deploy novo no Vercel, só precisas de mudar o número em version.json.
   // O PDV detecta automaticamente e pede para atualizar — sem alterar o index.html.

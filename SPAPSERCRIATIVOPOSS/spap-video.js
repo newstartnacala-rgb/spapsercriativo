@@ -12,7 +12,7 @@
 
   var ICE_PADRAO = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302'] }, { urls: 'stun:global.stun.twilio.com:3478' }];
   var TOQUE_MAX = 45000;          // sem resposta em 45 s → «Não atendeu»
-  var cfg = null, canal = null, topico = '', meuId = '', presentes = {}, cartoes = [], iceExtra = null, aLigar = false;
+  var cfg = null, canal = null, topico = '', meuId = '', presentes = {}, cartoes = [], ouvintes = [], iceExtra = null, aLigar = false;
   var ch = null;                  // chamada em curso
   try { meuId = sessionStorage.getItem('spap_vc_id') || ''; } catch (e) {}
   if (!meuId) { meuId = 'd' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); try { sessionStorage.setItem('spap_vc_id', meuId); } catch (e) {} }
@@ -82,6 +82,15 @@
     + '#svc.mini .svc-av{width:64px;height:64px;box-shadow:none} #svc.mini .svc-av img{width:50px;height:50px} #svc.mini .svc-ct{font-size:14px}'
     + '#svc.mini .svc-barra{padding:8px;gap:10px} #svc.mini .svc-bt{width:40px;height:40px} #svc.mini .svc-bt svg{width:18px;height:18px} #svc.mini .svc-bt.desl{width:44px;height:44px}'
     + '#svc.mini .svc-maxi{display:flex} #svc .svc-maxi{display:none;position:absolute;top:8px;right:8px;z-index:4;width:32px;height:32px;border-radius:50%;border:0;background:rgba(2,6,23,.6);color:#fff;cursor:pointer;align-items:center;justify-content:center;font-size:15px}'
+    // Loja: janela pequena desde o toque até ao fim (no canto de baixo à esquerda; arrasta-se para qualquer lado)
+    + '#svc.mini.compacto{right:auto;left:14px;bottom:14px;width:min(70vw,260px)}'
+    + '#svc.mini:not(.ligado) .svc-palco{aspect-ratio:auto;height:150px}'
+    + '#svc.mini.ligado .svc-palco{aspect-ratio:4/3}'
+    + '#svc.mini .svc-centro{gap:8px;padding:12px}'
+    + '#svc.mini.toca{box-shadow:0 0 0 3px #22c55e,0 18px 40px rgba(0,0,0,.45);animation:svcAlerta 1.4s ease-in-out infinite}'
+    + '#svc.mini .svc-bt.atender{width:46px;height:46px} #svc.mini .svc-bt.atender svg{width:20px;height:20px}'
+    + '#svc.mini .svc-ct{font-size:14px;line-height:1.25}'
+    + '@keyframes svcAlerta{0%,100%{box-shadow:0 0 0 3px #22c55e,0 18px 40px rgba(0,0,0,.45)}50%{box-shadow:0 0 0 7px rgba(34,197,94,.45),0 18px 40px rgba(0,0,0,.45)}}'
     + '@keyframes svcPulso{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}'
     + '@keyframes svcBat{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}'
     + 'html.escuro #svc,html.escuro .svc-card{filter:invert(1) hue-rotate(180deg)} html.escuro #svc video{filter:none}';
@@ -147,6 +156,7 @@
   function pintarCartoes() {
     cartoes = cartoes.filter(function (el) { return el && el.isConnected; });
     var n = outrosOnline(), on = n > 0, ocupado = !!ch;
+    ouvintes.forEach(function (fn) { try { fn({ on: on, n: n, ocupado: ocupado, suporta: suporta() }); } catch (e) {} });
     cartoes.forEach(function (el) {
       el.classList.toggle('on', on);
       var s = el.querySelector('.svc-s span'), b = el.querySelector('.svc-b');
@@ -175,6 +185,7 @@
       + '<div class="svc-centro"><div class="svc-av"><img src="ssteam-logo.png" alt=""></div><div class="svc-ct"></div><div class="svc-cs"></div></div>'
       + '<div class="svc-sinal">A religar…</div><button type="button" class="svc-maxi" title="Abrir" aria-label="Abrir">⤢</button></div>'
       + '<div class="svc-barra"></div>';
+    if (cfg && cfg.compacto) d.classList.add('mini', 'compacto');
     document.body.appendChild(d);
     d.querySelector('.svc-min').onclick = function () { d.classList.add('mini'); };
     d.querySelector('.svc-maxi').onclick = function (e) { e.stopPropagation(); d.classList.remove('mini'); d.style.left = d.style.top = ''; d.style.right = ''; d.style.bottom = ''; };
@@ -418,6 +429,7 @@
     l.sort(function (x, y) { return (pr(x) - pr(y)) || (x.user_id < y.user_id ? -1 : x.user_id > y.user_id ? 1 : 0); });
     return l[0].user_id;
   }
-  window.spapVideo = { dono: dono, iniciar: iniciar, cartao: cartao, ligar: ligar, trocarLoja: trocarLoja, desligar: function () { desligar(true); }, suporta: suporta,
+  function aoMudar(fn) { if (typeof fn === 'function') { ouvintes.push(fn); pintarCartoes(); } }
+  window.spapVideo = { dono: dono, aoMudar: aoMudar, iniciar: iniciar, cartao: cartao, ligar: ligar, trocarLoja: trocarLoja, desligar: function () { desligar(true); }, suporta: suporta,
     _estado: function () { return { topico: topico, presentes: Object.keys(presentes).length, outros: outrosOnline(), chamada: ch ? ch.estado : null, ligacao: ch && ch.pc ? ch.pc.connectionState : null }; } };
 })();

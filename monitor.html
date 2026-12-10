@@ -23,8 +23,8 @@ if (!Element.prototype.matches) { Element.prototype.matches = Element.prototype.
 <script src="supabase-js-2.84.0.js"></script>
 <script>if (typeof supabase === "undefined") document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.84.0/dist/umd/supabase.js"><\/script>');</script>
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="spap-leitor.js?v=2.9.302"></script>
-<script src="spap-video.js?v=1"></script>
+<script src="spap-leitor.js?v=2.9.303"></script>
+<script src="spap-video.js?v=2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js"></script>
 <style>
   :root {
@@ -115,8 +115,13 @@ if (!Element.prototype.matches) { Element.prototype.matches = Element.prototype.
   .store-header { padding:16px 16px 8px; }
   .store-header h2 { font-size:18px; font-weight:bold; color:#1a202c; }
   .grade-gestao { display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:12px; padding:8px 16px; }
-  #svc-cartao-monitor { margin:6px 16px 4px; } #svc-cartao-monitor:empty { display:none; }
-  @media (min-width:900px) { #svc-cartao-monitor { margin:18px 30px 0; } }
+  .card-vc { position:relative; }
+  .vc-estado { display:inline-flex; align-items:center; gap:5px; margin-top:6px; padding:3px 9px; border-radius:999px; background:#f1f5f9; color:#64748b; font-size:10.5px; font-weight:700; line-height:1.2; }
+  .vc-estado i { width:7px; height:7px; border-radius:50%; background:#94a3b8; flex:none; }
+  .card-vc.on .vc-estado { background:#dcfce7; color:#15803d; }
+  .card-vc.on .vc-estado i { background:#22c55e; box-shadow:0 0 0 3px rgba(34,197,94,.25); }
+  .card-vc.ocup .vc-estado { background:#dbeafe; color:#1d4ed8; } .card-vc.ocup .vc-estado i { background:#2563eb; }
+  @media (min-width:900px) { .vc-estado { font-size:12px; padding:4px 11px; } }
   .card-gestao { background:white; border-radius:12px; padding:14px 8px; text-align:center; box-shadow:0 1px 4px rgba(0,0,0,0.06); cursor:pointer; transition:transform 0.15s; }
   .card-gestao:active { transform:scale(0.95); }
   .card-gestao-icon { width:44px; height:44px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:20px; margin:0 auto 8px; }
@@ -1134,7 +1139,7 @@ html.escuro #gc-modal{filter:invert(1) hue-rotate(180deg);}
   }
   try{ if(localStorage.getItem('monitor_escuro')==='1') document.documentElement.classList.add('escuro'); }catch(e){}
 </script>
-<script src="app-android.js?v=2.9.302" defer></script>
+<script src="app-android.js?v=2.9.303" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:wght@700;800&family=Cinzel:wght@700;800;900&family=Montserrat:wght@600;700&display=swap" rel="stylesheet">
 </head>
@@ -1334,8 +1339,8 @@ html.escuro #gc-modal{filter:invert(1) hue-rotate(180deg);}
       <button id="btn-personalizar-gestao" onclick="togglePersonalizarGestao()">✏️ Personalizar</button>
     </div>
 
-    <div id="svc-cartao-monitor" class="svc-lugar"></div>
     <div class="grade-gestao">
+      <div class="card-gestao card-vc" id="card-vc" data-cid="videochamada" onclick="vcCartaoClique()" style="display:none"><div class="card-gestao-icon" style="--glow:#d3f5df"><img src="icons3d/video.png" alt=""></div><div class="card-gestao-nome">Videochamada</div><div class="vc-estado" id="vc-estado"><i></i><span>A verificar…</span></div></div>
       <div class="card-gestao" onclick="abrirSubPainel('painel-relatorios')"><div class="card-gestao-icon" style="--glow:#ffd9d9"><img src="icons3d/chartup.png" alt=""></div><div class="card-gestao-nome">Relatório</div></div>
       <div class="card-gestao" onclick="abrirRelatorioAvancado()"><div class="card-gestao-icon" style="--glow:#ffe6cc"><img src="icons3d/barchart.png" alt=""></div><div class="card-gestao-nome">Relatório+ (rentáveis)</div></div>
       <div class="card-gestao" onclick="abrirRastreio()"><div class="card-gestao-icon" style="--glow:#d6e6ff"><img src="icons3d/lupa-r.png" alt=""></div><div class="card-gestao-nome">Rastreio de Produto</div></div>
@@ -2082,14 +2087,31 @@ async function iniciarMonitor() {
 }
 
 // ===== VIDEOCHAMADAS com a Loja (spap-video.js) — só sinais pelo Realtime, sem base de dados =====
+let _vcInfo = { on: false, n: 0, ocupado: false, suporta: true };
 function _vcSync() {
   try {
-    if (!window.spapVideo || !sessao || !sessao.user || !lojaId || (isSuperAdmin && modoGeral)) { const e = document.getElementById('svc-cartao-monitor'); if (e) { e.innerHTML = ''; e.className = 'svc-lugar'; delete e.dataset.ok; } return; }
+    const card = document.getElementById('card-vc');
+    if (!window.spapVideo || !sessao || !sessao.user || !lojaId || (isSuperAdmin && modoGeral)) { if (card) card.style.display = 'none'; return; }
     const dono = spapVideo.dono((todosMemb || []).filter(m => m.loja_id === lojaId)) || sessao.user.id;
     spapVideo.iniciar({ lojaId: lojaId, userId: dono, papel: 'monitor', nome: 'Dono', nomeLoja: nomeLoja });
-    const el = document.getElementById('svc-cartao-monitor');
-    if (el && !el.dataset.ok) { el.dataset.ok = '1'; spapVideo.cartao(el); }
+    if (card && card.style.display === 'none') card.style.display = '';
+    if (!_vcSync._ouvir) {
+      _vcSync._ouvir = true;
+      spapVideo.aoMudar(e => {
+        _vcInfo = e; const c = document.getElementById('card-vc'), t = document.querySelector('#vc-estado span'); if (!c || !t) return;
+        c.classList.toggle('on', e.on && !e.ocupado); c.classList.toggle('ocup', e.ocupado);
+        t.textContent = e.ocupado ? 'Em chamada' : (e.on ? (e.n > 1 ? 'Online · ' + e.n : 'Online') : 'Offline');
+        c.title = e.ocupado ? 'Chamada em curso' : (e.on ? 'A Loja está aberta: toque para ligar' : 'A Loja não está aberta agora');
+      });
+    }
   } catch (e) {}
+}
+function vcCartaoClique() {
+  if (!window.spapVideo) return;
+  if (!_vcInfo.suporta) { mostrarNotif('Este aparelho não suporta videochamadas.', true); return; }
+  if (_vcInfo.ocupado) { mostrarNotif('Já está numa chamada.', true); return; }
+  if (!_vcInfo.on) { mostrarNotif('📵 A Loja não está aberta agora. A videochamada fica disponível quando a Loja estiver online.', true); return; }
+  spapVideo.ligar();
 }
 
 // ===== VENDAS EM TEMPO REAL =====
@@ -2553,7 +2575,7 @@ function mostrarLojaEmCache() {
 }
 // só registos das lojas normais (no modo «Todas as Lojas» do Super Admin)
 function _soLojas(lista) { const ok = new Set((todasLojas || []).map(l => String(l.id))); return (lista || []).filter(x => ok.has(String(x.loja_id))); }
-// ===== TRÁFEGO MÍNIMO (v2.9.302) =====
+// ===== TRÁFEGO MÍNIMO (v2.9.303) =====
 // Vendas: o histórico fica guardado no aparelho e, de cada vez, só se pedem as vendas NOVAS (as vendas nunca
 // mudam depois de gravadas). De 5 em 5 min uma verificação leve (só uma contagem) confirma que nada falta.
 // Produtos: só texto + URL da foto e, depois da 1.ª vez, só o que mudou (com o SQL v2.9.296; sem ele, como antes).
@@ -6532,7 +6554,7 @@ async function verificarAppAuto() {
   } catch (e) {}
 }
 // ===== AUTO-ATUALIZACAO (deteta nova versao no deploy) =====
-const MONITOR_VERSAO = '2.9.302';
+const MONITOR_VERSAO = '2.9.303';
 async function verificarAtualizacaoMonitor() {
   try {
     const res = await fetch('version.json?nocache=' + Date.now(), { cache: 'no-store' });
