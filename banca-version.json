@@ -1,11 +1,11 @@
 {
-  "versao": "3.7.85",
-  "data": "2026-12-10",
+  "versao": "3.7.87",
+  "data": "2026-12-25",
   "novidades": [
-    "Videochamada robusta: sinais repetidos quando se perdem, servidor de vídeo (TURN) configurável no Painel, aviso claro se a rede bloquear; altifalante; partilha de ecrã na Loja."
+    "Inventário: produtos não encontrados já não voltam ao sistema, e os negativos ficam a 0."
   ],
   "melhorias": [
-    "Definições do Monitor da Banca: nova opção «Visitar o website»",
-    "As apps da Banca antigas (anteriores à 3.7.14) já não abrem a Banca: aparece só o ecrã para baixar a versão nova, sem desinstalar."
+    "Banca mais leve em telemóveis com pouca memória.",
+    "Quantidades de stock com casas decimais já não são cortadas."
   ]
 }

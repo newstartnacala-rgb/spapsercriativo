@@ -94,11 +94,11 @@
   .gp-cod input.lido{border-color:#16a34a !important;box-shadow:0 0 0 4px rgba(22,163,74,.22) !important}
   .gp-cod-dica{font-size:12.5px;color:var(--suave,#64748b);margin:0 2px 14px}
 </style>
-<link rel="stylesheet" href="banca-tema.css?v=3.7.85">
-<script src="banca-tema.js?v=3.7.85" defer></script>
-<script src="app-android.js?v=3.7.85" defer></script>
-<script src="spap-leve.js?v=2"></script>
-<script src="spap-natal.js?v=4"></script>
+<link rel="stylesheet" href="banca-tema.css?v=3.7.87">
+<script src="banca-tema.js?v=3.7.87" defer></script>
+<script src="app-android.js?v=3.7.87" defer></script>
+<script src="spap-leve.js?v=3"></script>
+<script src="spap-natal.js?v=5"></script>
 </head>
 <body>
 <div id="carregando" class="carregar tc-banca">
@@ -429,12 +429,12 @@
 <div id="toast" class="toast"></div>
 
 <script src="spap-erros.js?v=2"></script>
-<script src="supabase-config.js?v=7"></script>
+<script src="supabase-config.js?v=9"></script>
 <script src="spap-suporte.js?v=6"></script>
 <script src="spap-pc.js?v=1" defer></script>
-<script src="spap-contador.js?v=1"></script>
+<script src="spap-contador.js?v=2"></script>
 <script src="spap-alertas.js?v=2"></script>
-<script src="spap-vidro.js?v=10"></script>
+<script src="spap-vidro.js?v=11"></script>
 <script src="spap-personalizar.js?v=7"></script>
 <script>
 // Alertas do sistema (irregularidades) — sino no topo do Monitor da Banca
@@ -562,18 +562,18 @@ async function carregarProdutos(){
 }
 function renderProdutos(){
   document.getElementById('s-nprod').textContent = produtos.length;
-  const baixo = produtos.filter(p=>(parseInt(p.stock)||0)<=5).length;
+  const baixo = produtos.filter(p=>(spapQ(p.stock))<=5).length;
   document.getElementById('s-baixo').textContent = baixo;
-  const valor = produtos.reduce((s,p)=>s+(parseInt(p.stock)||0)*(parseFloat(p.preco)||0),0);
+  const valor = produtos.reduce((s,p)=>s+(spapQ(p.stock))*(parseFloat(p.preco)||0),0);
   document.getElementById('s-valorstock').textContent = fmt(valor);
   const div=document.getElementById('lista-produtos');
   if(!produtos.length){ div.innerHTML='<div class="vazio">Sem produtos.</div>'; return; }
   const termo=((document.getElementById('busca-stock')||{}).value||'').trim().toLowerCase();
   const lista = termo ? produtos.filter(p=>(p.nome||'').toLowerCase().includes(termo) || (p.codbarras||'').toLowerCase().includes(termo) || (p.codigo||'').toLowerCase().includes(termo)) : produtos;
   if(!lista.length){ div.innerHTML='<div class="vazio">Nenhum produto com «'+esc(termo)+'».</div>'; return; }
-  const ord = lista.slice().sort((a,b)=>(parseInt(a.stock)||0)-(parseInt(b.stock)||0));
+  const ord = lista.slice().sort((a,b)=>(spapQ(a.stock))-(spapQ(b.stock)));
   div.innerHTML = ord.map(p=>{
-    const st=parseInt(p.stock)||0;
+    const st=spapQ(p.stock);
     const img = p.imagem?`<img src="${p.imagem}">`:`<div class="ph"><img class="spap-carro" src="icons3d/cart.png" alt="" draggable="false"></div>`;
     const pill = st<=0?'<span class="pill r">esgotado</span>':(st<=5?'<span class="pill a">baixo</span>':'<span class="pill v">ok</span>');
     const marcado=_sel.has(p.id);
@@ -721,7 +721,7 @@ function gerirProduto(id){
   document.getElementById('gp-foto-rem').hidden=!p.imagem;
   document.getElementById('gp-foto-estado').textContent=p.imagem?'':'Este produto ainda não tem foto — tira uma ou escolhe da galeria.';
   ['gp-foto-cam','gp-foto-gal'].forEach(i=>{ document.getElementById(i).value=''; });
-  document.getElementById('gp-atual').textContent='Stock actual: '+(parseInt(p.stock)||0)+' · Preço: '+fmt(p.preco);
+  document.getElementById('gp-atual').textContent='Stock actual: '+(spapQ(p.stock))+' · Preço: '+fmt(p.preco);
   document.getElementById('gp-preco').value=p.preco!=null?p.preco:'';
   document.getElementById('gp-compra').value=p.preco_compra!=null?p.preco_compra:'';
   gpModo('add');
@@ -731,20 +731,22 @@ function gpModo(m){
   _gpModo=m;
   document.getElementById('gp-m-add').classList.toggle('on',m==='add');
   document.getElementById('gp-m-def').classList.toggle('on',m==='def');
-  document.getElementById('gp-stock').value = m==='add' ? 0 : (parseInt(_gp&&_gp.stock)||0);
+  document.getElementById('gp-stock').value = m==='add' ? 0 : (spapQ(_gp&&_gp.stock));
   gpPrevia();
 }
 function gpPasso(n){ const i=document.getElementById('gp-stock'); i.value=Math.max(_gpModo==='def'?0:-9999,(parseInt(i.value)||0)+n); gpPrevia(); }
 function gpSoma(n){ if(_gpModo!=='add') gpModo('add'); const i=document.getElementById('gp-stock'); i.value=(parseInt(i.value)||0)+n; gpPrevia(); }
-function gpNovoStock(){ const v=parseInt(document.getElementById('gp-stock').value)||0, at=parseInt(_gp&&_gp.stock)||0; return _gpModo==='add'?at+v:v; }
+function gpNovoStock(){ const v=parseInt(document.getElementById('gp-stock').value)||0, at=spapQ(_gp&&_gp.stock); return _gpModo==='add'?at+v:v; }
 function gpPrevia(){
-  if(!_gp) return; const at=parseInt(_gp.stock)||0, n=gpNovoStock();
+  if(!_gp) return; const at=spapQ(_gp.stock), n=gpNovoStock();
   document.getElementById('gp-previa').innerHTML='Stock: <b>'+at+'</b> → <b class="'+(n<at?'menos':'mais')+'">'+n+'</b>';
 }
 async function gpGuardar(){
   if(!_gp) return;
   const novo=gpNovoStock(), preco=parseFloat(document.getElementById('gp-preco').value), compra=parseFloat(document.getElementById('gp-compra').value);
-  if(novo<0){ toast('O stock não pode ficar negativo','erro'); return; }
+  // stock não mexido → não se grava; «somar» → soma no servidor (o número do ecrã pode ser antigo)
+  const soma=_gpModo==='add'?(parseInt(document.getElementById('gp-stock').value)||0):0, mexeu=_gpModo==='add'?soma!==0:novo!==spapQ(_gp.stock);
+  if(mexeu && novo<0){ toast('O stock não pode ficar negativo','erro'); return; }
   if(isNaN(preco)||preco<0){ toast('Escreva o preço de venda','erro'); return; }
   const nome=(document.getElementById('gp-nome-in').value||'').replace(/\s+/g,' ').trim();
   if(!nome){ toast('Escreva o nome do produto','erro'); return; }
@@ -754,7 +756,8 @@ async function gpGuardar(){
     const outro=produtos.find(x=>x.id!==_gp.id && String(x.codbarras||'').toLowerCase()===cod.toLowerCase());
     if(outro){ toast('Este código de barras já é do produto «'+outro.nome+'»','erro'); return; }
   }
-  const dados={ stock:novo, preco:preco, preco_compra:isNaN(compra)?null:compra };
+  const dados={ preco:preco, preco_compra:isNaN(compra)?null:compra };
+  if(mexeu && _gpModo!=='add') dados.stock=novo;
   if(nome!==_gp.nome) dados.nome=nome;
   if(cod!==String(_gp.codbarras||'')) dados.codbarras=cod||null;
   if(_gpImg!==undefined) dados.imagem=_gpImg;
@@ -764,7 +767,8 @@ async function gpGuardar(){
   try{
     const { error }=await supabaseClient.from('produtos').update(dados).eq('id',_gp.id);
     if(error) throw error;
-    Object.assign(_gp,dados); renderProdutos(); fecharFolha('folha-gerir');
+    if(soma){ const _r=await spapMexerStock(_gp.id,Math.abs(soma),soma>0); if(_r.error||_r.falhou) throw (_r.error||_r.falhou); }
+    Object.assign(_gp,dados); if(mexeu) _gp.stock=novo; renderProdutos(); fecharFolha('folha-gerir');
     try{ registarAtividadeBanca && registarAtividadeBanca('Editou produto', _gp.nome); }catch(e){}
     toast('✅ '+_gp.nome+' guardado'+(dados.imagem!==undefined?' (com foto)':'')+' · stock '+novo,'ok');
   }catch(e){ toast('Erro: '+(e.message||e),'erro'); }
@@ -1055,8 +1059,8 @@ async function mFinancas(p){
   const lucroBruto=vendido-custoVend, lucroLiq=lucroBruto-perdaVal-gastos;
   const _rets=vendas.filter(v=>v._ret), devolvido=_rets.reduce((t,v)=>t+Math.abs(parseFloat(v.total)||0),0);
   const lucroRet=_rets.reduce((t,v)=>t+(v.venda_itens||[]).reduce((u,it)=>u+((parseFloat(it.preco_unitario)||0)-(custo[(it.produto_nome||'').toLowerCase()]||0))*Math.abs(parseFloat(it.qtd)||0),0),0);
-  const invest=produtos.reduce((s,x)=>s+Math.max(0,parseInt(x.stock)||0)*(parseFloat(x.preco_compra)||0),0);
-  const valorVenda=produtos.reduce((s,x)=>s+Math.max(0,parseInt(x.stock)||0)*(parseFloat(x.preco)||0),0);
+  const invest=produtos.reduce((s,x)=>s+Math.max(0,spapQ(x.stock))*(parseFloat(x.preco_compra)||0),0);
+  const valorVenda=produtos.reduce((s,x)=>s+Math.max(0,spapQ(x.stock))*(parseFloat(x.preco)||0),0);
   const semCusto=produtos.filter(x=>!(parseFloat(x.preco_compra)>0)).length;
   const difCaixa= ent.length ? entregue-(vendido-gastos) : null;
   const card=(cls,l,v,sub)=>'<div class="bv-card '+cls+'"><div class="l">'+l+'</div><div class="v">'+v+'</div>'+(sub?'<div class="fin-sub">'+sub+'</div>':'')+'</div>';
@@ -1088,20 +1092,21 @@ function mInventario(){
   mostrarTela('inventario'); renderInventario();
 }
 function renderInventario(){
+  _invDecisao=null;
   const c=document.getElementById('inv-corpo');
   if(!produtos.length){ c.innerHTML='<div class="vazio">Ainda não há produtos para contar.</div>'; return; }
   let custo=0, venda=0, semCusto=0;
-  produtos.forEach(p=>{ const st=Math.max(0,parseInt(p.stock)||0), pc=parseFloat(p.preco_compra)||0; custo+=st*pc; venda+=st*(parseFloat(p.preco)||0); if(!pc) semCusto++; });
+  produtos.forEach(p=>{ const st=Math.max(0,spapQ(p.stock)), pc=parseFloat(p.preco_compra)||0; custo+=st*pc; venda+=st*(parseFloat(p.preco)||0); if(!pc) semCusto++; });
   c.innerHTML='<div class="bv-cards" style="margin-bottom:12px">'
     +'<div class="bv-card"><div class="l">💰 Investido em stock</div><div class="v">'+fmt(custo)+'</div></div>'
     +'<div class="bv-card verde"><div class="l">🏷️ Valor de venda</div><div class="v">'+fmt(venda)+'</div></div>'
     +'<div class="bv-card amarelo largo"><div class="l">📈 Lucro potencial (se vender tudo)</div><div class="v">'+fmt(venda-custo)+'</div></div></div>'
     +(semCusto?'<div class="aviso-desc">⚠️ '+semCusto+' produto(s) sem preço de compra.</div>':'')
-    +'<div class="inv-dica">📌 Conte as unidades de cada produto na banca e escreva em <b>Contei</b>. Os que deixar em branco não mudam.</div>'
+    +'<div class="inv-dica">📌 Conte as unidades de cada produto na banca e escreva em <b>Contei</b>. Antes de guardar, o sistema pergunta pelos que ficaram em branco.</div>'
     +'<label class="inv-completa"><input type="checkbox" id="inv-completa"><span><b>Contagem completa (contei tudo)</b><br>Os produtos em branco ficam a <b>0</b> e contam como perda.</span></label>'
     +'<div class="barra-stock"><input id="inv-busca" type="search" placeholder="Procurar produto ou código…" oninput="invFiltrar()" autocomplete="off"><button type="button" onclick="invScan()" aria-label="Ler código">📷</button></div>'
     +'<div class="inv-cab"><span>Produto</span><span>Sistema</span><span>Contei</span></div><div class="cartao" id="inv-lista">'
-    +produtos.map(p=>{ const st=parseInt(p.stock)||0;
+    +produtos.map(p=>{ const st=spapQ(p.stock);
       return '<div class="inv-linha" data-id="'+p.id+'" data-busca="'+esc(((p.nome||'')+' '+(p.codbarras||'')+' '+(p.codigo||'')).toLowerCase())+'">'
         +(p.imagem?'<img src="'+p.imagem+'" alt="" onerror="this.style.visibility=\'hidden\'">':'<div class="inv-ph">📦</div>')
         +'<div class="inv-in"><div class="nn">'+esc(p.nome)+'</div><div class="mt">custo '+fmt(p.preco_compra)+' · venda '+fmt(p.preco)+'</div></div>'
@@ -1123,38 +1128,48 @@ function invScan(){
   if(!window.bancaScanner){ toast('Leitor indisponível','erro'); return; }
   bancaScanner(invAplicarCodigo);
 }
+// em branco: negativo no sistema → 0; com stock → «por encontrar» (o dono decide antes de guardar)
+let _invDecisao=null;   // null | 'zero' | 'manter'
 function _invCalcular(){
-  const completa=!!(document.getElementById('inv-completa')||{}).checked;
-  const difs=[]; let contados=0, falta=0, sobra=0, custoEsp=0, vendaEsp=0;
-  produtos.forEach(p=>{ const st=parseInt(p.stock)||0, pc=parseFloat(p.preco_compra)||0, pv=parseFloat(p.preco)||0;
-    custoEsp+=st*pc; vendaEsp+=st*pv;
-    let c=_invCont[p.id]; if(c==null){ if(!completa) return; c=0; }
-    contados++; const d=c-st; if(d<0) falta+=-d*pc; else sobra+=d*pc;
-    if(d!==0) difs.push({ id:p.id, nome:p.nome, sistema:st, contado:c, diferenca:d, valor_custo:pc }); });
-  return { completa, difs, contados, falta, sobra, custoEsp, vendaEsp };
+  const completa=!!(document.getElementById('inv-completa')||{}).checked || _invDecisao==='zero';
+  const linhas=[], porEncontrar=[]; let contados=0, falta=0, sobra=0, custoEsp=0, vendaEsp=0;
+  produtos.forEach(p=>{ const st=spapQ(p.stock), base=Math.max(0,st), pc=parseFloat(p.preco_compra)||0, pv=parseFloat(p.preco)||0;
+    custoEsp+=base*pc; vendaEsp+=base*pv;
+    let c=_invCont[p.id];
+    if(c!=null) contados++; else if(st<0||completa) c=0; else { if(st>0) porEncontrar.push({nome:p.nome,st}); return; }
+    const d=spapQ(c-base); if(d<0) falta+=-d*pc; else sobra+=d*pc;
+    linhas.push({ id:p.id, nome:p.nome, sistema:st, contado:c, diferenca:d, valor_custo:pc }); });
+  return { completa, linhas, difs:linhas.filter(l=>l.sistema!==l.contado), porEncontrar, contados, falta, sobra, custoEsp, vendaEsp };
 }
+function invDecidir(d){ _invDecisao=d; verificarInventario(); }
 function verificarInventario(){
   const r=_invCalcular(), box=document.getElementById('inv-res');
   if(!r.contados){ box.innerHTML='<div class="aviso-desc">⚠️ Ainda não contou nenhum produto. Escreva as quantidades em «Contei».</div>'; document.getElementById('inv-guardar').style.display='none'; return; }
   box.innerHTML='<div class="inv-resultado"><div class="bv-sec" style="margin-top:0"><span>🔍 Resultado</span><small>'+r.contados+' contado(s)</small></div>'
     +(r.falta>0?'<div class="inv-falta">💸 Falta em stock: <b>'+fmt(r.falta)+'</b> (a preço de compra)</div>':'')
     +(r.sobra>0?'<div class="inv-sobra">➕ A mais: <b>'+fmt(r.sobra)+'</b></div>':'')
-    +(r.difs.length?r.difs.sort((a,b)=>Math.abs(b.diferenca)-Math.abs(a.diferenca)).map(d=>'<div class="inv-dif '+(d.diferenca<0?'menos':'mais')+'"><div><b>'+esc(d.nome)+'</b><small>Sistema: '+d.sistema+' · Contei: '+d.contado+'</small></div><span>'+(d.diferenca<0?'faltam '+(-d.diferenca):'sobram '+d.diferenca)+(d.valor_custo?'<small>'+fmt(Math.abs(d.diferenca)*d.valor_custo)+'</small>':'')+'</span></div>').join('')
+    +(r.difs.length?r.difs.sort((a,b)=>Math.abs(b.diferenca)-Math.abs(a.diferenca)).map(d=>'<div class="inv-dif '+(d.diferenca<0?'menos':'mais')+'"><div><b>'+esc(d.nome)+'</b><small>Sistema: '+d.sistema+' · Contei: '+d.contado+'</small></div><span>'+(d.diferenca===0?'negativo passa a 0':d.diferenca<0?'faltam '+(-d.diferenca):'sobram '+d.diferenca)+(d.valor_custo?'<small>'+fmt(Math.abs(d.diferenca)*d.valor_custo)+'</small>':'')+'</span></div>').join('')
       :'<div class="inv-ok">✅ Tudo certo! A contagem bate com o sistema.</div>')
+    +(r.porEncontrar.length?'<div class="aviso-desc" id="inv-por-encontrar" style="margin-top:12px"><b>❓ '+r.porEncontrar.length+' produto(s) no sistema que não contou</b>'
+      +'<div style="max-height:190px;overflow:auto;margin:8px 0">'+r.porEncontrar.slice(0,200).map(x=>'<div style="display:flex;justify-content:space-between;padding:4px 0"><span>'+esc(x.nome)+'</span><b>'+x.st+'</b></div>').join('')+(r.porEncontrar.length>200?'<div>… e mais '+(r.porEncontrar.length-200)+'</div>':'')+'</div>'
+      +(_invDecisao==='manter'?'<b>Escolheu: ainda não contei.</b> Estes ficam como estão.':'Procurou e não estão na banca? Então não podem voltar ao sistema.')
+      +'<button type="button" class="inv-bt" style="background:#dc2626;color:#fff" onclick="invDecidir(\'zero\')">Não existem na banca: pôr a 0</button>'
+      +(_invDecisao==='manter'?'':'<button type="button" class="inv-bt hist" onclick="invDecidir(\'manter\')">Ainda não os contei: não mexer</button>')+'</div>'
+      :(_invDecisao==='zero'?'<div class="mt" style="text-align:center;margin-top:8px">Os não encontrados ficam a <b>0</b>. <a href="#" onclick="event.preventDefault();var c=document.getElementById(\'inv-completa\');if(c)c.checked=false;invDecidir(null)">Mudar</a></div>':''))
     +'<div class="mt" style="text-align:center;margin-top:8px">Confira. Se estiver certo, toque em «Confirmar e guardar».</div></div>';
-  document.getElementById('inv-guardar').style.display='block';
+  document.getElementById('inv-guardar').style.display=(r.porEncontrar.length && _invDecisao!=='manter')?'none':'block';
   box.scrollIntoView({behavior:'smooth',block:'start'});
 }
 async function guardarInventario(){
-  const r=_invCalcular(); if(!r.contados) return;
-  if(!(await bancaConfirmar('Guardar o inventário?','O stock dos '+r.contados+' produto(s) contado(s) passa a ser o que contou.',{icone:'📋',ok:'Guardar'}))) return;
+  const r=_invCalcular(); if(!r.contados || (r.porEncontrar.length && _invDecisao!=='manter')){ verificarInventario(); return; }
+  if(!(await bancaConfirmar('Guardar o inventário?','O stock de '+r.linhas.length+' produto(s) passa a ser o que contou.'+(r.completa?' Os não encontrados ficam a 0.':''),{icone:'📋',ok:'Guardar'}))) return;
   const bt=document.getElementById('inv-guardar'); bt.disabled=true; bt.textContent='A guardar…';
-  let erros=0;
-  const contados=produtos.filter(p=>_invCont[p.id]!=null || r.completa);
-  for(const p of contados){ const c=_invCont[p.id]!=null?_invCont[p.id]:0; if(c===(parseInt(p.stock)||0)) continue;
-    try{ const { error }=await supabaseClient.from('produtos').update({ stock:c }).eq('id',p.id); if(error) erros++; else p.stock=c; }catch(e){ erros++; } }
-  try{ await supabaseClient.from('balancos').insert({ loja_id:sessao.lojaId, feito_por:'Dono (Monitor e Banca)', valor_custo_esperado:r.custoEsp, valor_venda_esperado:r.vendaEsp,
-    lucro_potencial:r.vendaEsp-r.custoEsp, perda_quebra:r.falta, itens_contados:r.contados, itens_com_diferenca:r.difs.length, detalhe:r.difs.map(d=>({nome:d.nome,sistema:d.sistema,contado:d.contado,diferenca:d.diferenca,valor_custo:d.valor_custo})) }); }catch(e){}
+  // grava e confirma no servidor; só o que ficou mesmo gravado entra no histórico
+  const falhou=new Set(await spapGravarContagem(r.linhas.map(l=>({id:l.id,stock:l.contado})))), erros=falhou.size;
+  const ok=r.linhas.filter(l=>!falhou.has(l.id)), difs=ok.filter(l=>l.sistema!==l.contado);
+  ok.forEach(l=>{ const p=produtos.find(x=>x.id===l.id); if(p) p.stock=l.contado; });
+  if(ok.length){ try{ await supabaseClient.from('balancos').insert({ loja_id:sessao.lojaId, feito_por:'Dono (Monitor e Banca)', valor_custo_esperado:r.custoEsp, valor_venda_esperado:r.vendaEsp,
+    lucro_potencial:r.vendaEsp-r.custoEsp, perda_quebra:ok.reduce((t,l)=>t+(l.diferenca<0?-l.diferenca*l.valor_custo:0),0), itens_contados:ok.length, itens_com_diferenca:difs.length, detalhe:difs.map(d=>({nome:d.nome,sistema:d.sistema,contado:d.contado,diferenca:d.diferenca,valor_custo:d.valor_custo})) }); }catch(e){} }
   bt.disabled=false; bt.textContent='✅ Confirmar e guardar inventário';
   if(erros){ toast('⚠️ '+erros+' produto(s) não foram atualizados. Verifique a internet.','erro'); return; }
   toast('✅ Inventário guardado','ok'); _invCont={}; renderProdutos(); renderInventario();
@@ -1188,7 +1203,7 @@ async function carregarTop10(vendasHoje){
   if(!top.length){ box.innerHTML='<div class="vazio">Ainda não houve vendas hoje.</div>'; return; }
   const max=top[0][1].qtd;
   box.innerHTML='<div class="t10-dica">👆 Toque 2 vezes na imagem para a ver em ecrã cheio</div>'+top.map(([nome,d],i)=>{
-    const p=produtos.find(x=>x.nome===nome), st=p?(parseInt(p.stock)||0):null;
+    const p=produtos.find(x=>x.nome===nome), st=p?(spapQ(p.stock)):null;
     const img=p&&p.imagem?`<img class="t10-img" src="${escA(p.imagem)}" alt="${escA(nome)}" data-zoom="1" data-titulo="${escA(nome)}" data-sub="${d.qtd} vendidas hoje · ${fmt(d.total)}" loading="lazy">`:'<div class="t10-img t10-sem">📦</div>';
     return `<div class="t10-item"><div class="t10-foto">${img}<span class="t10-pos ${i<3?'p'+(i+1):''}">${i+1}</span></div>
       <div class="t10-in"><div class="nn">${esc(nome)}</div><div class="mt">${d.qtd} vendida${d.qtd===1?'':'s'}${st!==null?` · <span style="color:${st<=5?'#dc2626':'#16a34a'};font-weight:700">resta ${st}</span>`:''}</div>
@@ -1471,9 +1486,9 @@ async function mVisaoGeral(){
   mostrarInfo('📊 Visão Geral','<div class="vazio">A calcular…</div>');
   const h=await _totaisPeriodo('hoje');
   const nprod=produtos.length;
-  const valorStock=produtos.reduce((s,p)=>s+(parseInt(p.stock)||0)*(parseFloat(p.preco)||0),0);
-  const custoStock=produtos.reduce((s,p)=>s+(parseInt(p.stock)||0)*(parseFloat(p.preco_compra)||0),0);
-  const baixo=produtos.filter(p=>(parseInt(p.stock)||0)<=5).length;
+  const valorStock=produtos.reduce((s,p)=>s+(spapQ(p.stock))*(parseFloat(p.preco)||0),0);
+  const custoStock=produtos.reduce((s,p)=>s+(spapQ(p.stock))*(parseFloat(p.preco_compra)||0),0);
+  const baixo=produtos.filter(p=>(spapQ(p.stock))<=5).length;
   document.getElementById('info-conteudo').innerHTML='<div class="cartao"><div style="padding:12px 14px;">'
     +linhaKV('Produtos',nprod)+linhaKV('Stock baixo/esgotado',baixo,'#dc2626')
     +linhaKV('Valor do stock (venda)',fmt(valorStock),'#16a34a')+linhaKV('Investido no stock (custo)',fmt(custoStock))
@@ -1483,8 +1498,8 @@ async function mVisaoGeral(){
 
 // ===== STOCK CRÍTICO =====
 function mStockCritico(){
-  const baixos=produtos.filter(p=>(parseInt(p.stock)||0)<=5).sort((a,b)=>(parseInt(a.stock)||0)-(parseInt(b.stock)||0));
-  const html = baixos.length ? '<div class="cartao">'+baixos.map(p=>{ const st=parseInt(p.stock)||0;
+  const baixos=produtos.filter(p=>(spapQ(p.stock))<=5).sort((a,b)=>(spapQ(a.stock))-(spapQ(b.stock)));
+  const html = baixos.length ? '<div class="cartao">'+baixos.map(p=>{ const st=spapQ(p.stock);
     return '<div class="row"><div class="in"><div class="nn">'+esc(p.nome)+'</div><div class="mt">'+fmt(p.preco)+'</div></div><div class="vv" style="color:'+(st<=0?'#dc2626':'#c2410c')+'">'+(st<=0?'esgotado':('stock '+st))+'</div></div>'; }).join('')+'</div>'
     : '<div class="vazio">✅ Nenhum produto com stock baixo.</div>';
   mostrarInfo('⚠️ Stock Crítico', html);
@@ -1501,7 +1516,7 @@ function rtFiltrar(){
   const q=((document.getElementById('rt-q')||{}).value||'').trim().toLowerCase();
   const lista=(q? produtos.filter(p=>(p.nome||'').toLowerCase().includes(q)||String(p.codbarras||'').includes(q)||String(p.codigo||'').toLowerCase().includes(q)) : produtos.slice()).slice(0,60);
   const r=document.getElementById('rt-res'); if(!r) return;
-  r.innerHTML = lista.length ? '<div class="cartao" style="padding:4px;">'+lista.map(p=>{ const st=parseInt(p.stock)||0; const cl=st<=0?'zero':(st<=5?'baixo':'');
+  r.innerHTML = lista.length ? '<div class="cartao" style="padding:4px;">'+lista.map(p=>{ const st=spapQ(p.stock); const cl=st<=0?'zero':(st<=5?'baixo':'');
       return '<div class="rt-item" onclick="rtVer(\''+p.id+'\')"><div class="rt-ph">'+(p.imagem?'<img src="'+esc(p.imagem)+'" alt="" onerror="this.remove()">':'📦')+'</div><div class="rt-in"><b>'+esc(p.nome)+'</b><small>'+fmt(p.preco)+(p.codbarras||p.codigo?' · '+esc(p.codbarras||p.codigo):'')+'</small></div><span class="rt-st '+cl+'">'+st+' un</span></div>'; }).join('')+'</div>'
     : '<div class="vazio">Nenhum produto encontrado'+(q?' para «'+esc(q)+'»':'')+'.</div>';
 }
@@ -1513,7 +1528,7 @@ async function rtVer(id){
   try{ const {data}=await supabaseClient.from('venda_itens').select('qtd,preco_unitario,vendas(criado_em)').eq('loja_id',sessao.lojaId).ilike('produto_nome',p.nome).limit(200); vendas=data||[]; }catch(e){}
   vendas.sort((a,b)=>new Date((b.vendas||{}).criado_em||0)-new Date((a.vendas||{}).criado_em||0));
   const vendido=vendas.reduce((s,v)=>s+(parseFloat(v.qtd)||0),0), receita=vendas.reduce((s,v)=>s+(parseFloat(v.qtd)||0)*(parseFloat(v.preco_unitario)||0),0);
-  const st=parseInt(p.stock)||0;
+  const st=spapQ(p.stock);
   let html='<button class="rt-voltar" onclick="mRastreioProduto()">← Outro produto</button>'
     +'<div class="rt-kpis"><div class="rt-kpi lj"><small>Stock atual</small><b>'+st+' un</b></div><div class="rt-kpi"><small>Total vendido</small><b>'+vendido+' un</b></div>'
     +'<div class="rt-kpi"><small>Preço de venda</small><b>'+fmt(p.preco)+'</b></div><div class="rt-kpi"><small>Preço de compra</small><b>'+fmt(p.preco_compra||0)+'</b></div></div>'
@@ -1522,10 +1537,10 @@ async function rtVer(id){
   c.innerHTML=html; c.scrollTop=0;
 }
 function mDiagnostico(){
-  const neg=produtos.filter(p=>(parseInt(p.stock)||0)<0);
+  const neg=produtos.filter(p=>(spapQ(p.stock))<0);
   const porCod={}; produtos.forEach(p=>{ [p.codbarras,p.codigo].forEach(c=>{ c=(c||'').trim(); if(c){ (porCod[c]=porCod[c]||[]).push(p); } }); });
   const dup=Object.keys(porCod).map(c=>({c,l:[...new Map(porCod[c].map(p=>[p.id,p])).values()]})).filter(g=>g.l.length>1);
-  let html='<h4>Stock negativo</h4><div class="cartao">'+(neg.length? neg.map(p=>'<div class="row"><div class="in"><div class="nn">'+esc(p.nome)+'</div></div><div class="vv" style="color:#dc2626">'+(parseInt(p.stock)||0)+'</div></div>').join(''):'<div class="vazio">Nenhum.</div>')+'</div>';
+  let html='<h4>Stock negativo</h4><div class="cartao">'+(neg.length? neg.map(p=>'<div class="row"><div class="in"><div class="nn">'+esc(p.nome)+'</div></div><div class="vv" style="color:#dc2626">'+(spapQ(p.stock))+'</div></div>').join(''):'<div class="vazio">Nenhum.</div>')+'</div>';
   html+='<h4>Códigos repetidos</h4><div class="cartao">'+(dup.length? dup.map(g=>'<div class="row"><div class="in"><div class="nn">código '+esc(g.c)+'</div><div class="mt">'+g.l.map(p=>esc(p.nome)).join(', ')+'</div></div><div class="vv" style="color:#c2410c">'+g.l.length+'</div></div>').join(''):'<div class="vazio">Nenhum.</div>')+'</div>';
   mostrarInfo('🔧 Diagnóstico de Stock', html);
 }
@@ -1572,7 +1587,7 @@ function dspFiltrar(){
   const termo=(document.getElementById('dsp-busca').value||'').trim().toLowerCase();
   const res=document.getElementById('dsp-res'); if(!termo){ res.innerHTML=''; return; }
   const achados=produtos.filter(p=>(p.nome||'').toLowerCase().includes(termo) || (p.codbarras||'').toLowerCase().includes(termo) || (p.codigo||'').toLowerCase().includes(termo)).slice(0,30);
-  res.innerHTML=achados.length? '<div class="cartao">'+achados.map(p=>'<div class="row" onclick="dspAdd(\''+p.id+'\')"><div class="in"><div class="nn">'+esc(p.nome)+'</div><div class="mt">stock '+(parseInt(p.stock)||0)+'</div></div><div class="vv" style="color:#16a34a;font-size:22px;">＋</div></div>').join('')+'</div>' : '<div class="vazio">Nenhum produto.</div>';
+  res.innerHTML=achados.length? '<div class="cartao">'+achados.map(p=>'<div class="row" onclick="dspAdd(\''+p.id+'\')"><div class="in"><div class="nn">'+esc(p.nome)+'</div><div class="mt">stock '+(spapQ(p.stock))+'</div></div><div class="vv" style="color:#16a34a;font-size:22px;">＋</div></div>').join('')+'</div>' : '<div class="vazio">Nenhum produto.</div>';
 }
 async function dspAdd(id){
   const p=produtos.find(x=>x.id===id); if(!p) return;

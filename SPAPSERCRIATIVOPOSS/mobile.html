@@ -114,11 +114,11 @@
 </style>
 <link rel="apple-touch-icon" href="ios-banca-180.png">
 <meta name="apple-mobile-web-app-title" content="Banca e Vendas">
-<link rel="stylesheet" href="banca-tema.css?v=3.7.85">
-<script src="banca-tema.js?v=3.7.85" defer></script>
-<script src="app-android.js?v=3.7.85" defer></script>
-<script src="spap-leve.js?v=2"></script>
-<script src="spap-natal.js?v=4"></script>
+<link rel="stylesheet" href="banca-tema.css?v=3.7.87">
+<script src="banca-tema.js?v=3.7.87" defer></script>
+<script src="app-android.js?v=3.7.87" defer></script>
+<script src="spap-leve.js?v=3"></script>
+<script src="spap-natal.js?v=5"></script>
 </head>
 <body>
 
@@ -402,7 +402,7 @@
 <div id="toast" class="toast"></div>
 
 <script src="spap-erros.js?v=2"></script>
-<script src="supabase-config.js?v=7"></script>
+<script src="supabase-config.js?v=9"></script>
 <script src="spap-suporte.js?v=6"></script>
 <script src="spap-pc.js?v=1" defer></script>
 <script src="spap-avisos.js?v=7"></script>
@@ -567,7 +567,7 @@ async function carregarProdutos(){
     // o stock das vendas ainda por enviar já está descontado localmente
     const pend = {}; bancaFila().forEach(op => (op.passos||[]).forEach(p => { if (!p.feito && p.t==='rpc' && p.args && p.args.p_id) pend[p.args.p_id] = (pend[p.args.p_id]||0) + (p.fn==='baixar_stock' ? -1 : 1) * (p.args.p_qtd||0); }));
     // (só nos produtos que vieram agora do servidor: os da cópia do aparelho já têm o desconto)
-    todos.forEach(p => { if (pend[p.id] && (!_vindos || _vindos.has(p.id))) p.stock = (parseInt(p.stock)||0) + pend[p.id]; });
+    todos.forEach(p => { if (pend[p.id] && (!_vindos || _vindos.has(p.id))) p.stock = spapQ(spapQ(p.stock) + pend[p.id]); });
     bancaGuardarProdutos(sessao.lojaId, todos);
   }
   // tipos sempre certos (um código de barras em número, um nome vazio ou um preço em texto nunca partem a lista)
@@ -617,7 +617,7 @@ function addCarrinho(id){
   const p = produtos.find(x=>x.id===id); if(!p) return;
   const ex = carrinho.find(i=>i.id===id);
   if (ex) ex.qtd++;
-  else carrinho.push({ id:p.id, nome:p.nome, preco:parseFloat(p.preco)||0, qtd:1, stock:parseInt(p.stock)||0, imagem:p.imagem, codbarras:p.codbarras });
+  else carrinho.push({ id:p.id, nome:p.nome, preco:parseFloat(p.preco)||0, qtd:1, stock:spapQ(p.stock), imagem:p.imagem, codbarras:p.codbarras });
   atualizarBarraCarrinho();
   toastProduto(p);
 }
@@ -755,7 +755,7 @@ async function _gravarVenda(){
         preco_original: i.precoOriginal, preco_novo: i.preco, quantidade: i.qtd, feito_por: sessao.vendedor, criado_em: agora })) }] : [])
     ]});
     bancaRegistarNoDia(sessao.lojaId, { id: vendaId, total: total, numero: numeroDia, criado: agora, recebido: recebido, troco: troco, itens: itensVenda, vendedor: sessao.vendedor||null });
-    for (const i of carrinho){ const p = produtos.find(x=>x.id===i.id); if(p) p.stock = (parseInt(p.stock)||0) - i.qtd; }
+    for (const i of carrinho){ const p = produtos.find(x=>x.id===i.id); if(p) p.stock = spapQ(spapQ(p.stock) - i.qtd); }
     bancaGuardarProdutos(sessao.lojaId, produtos);
     toast(navigator.onLine === false ? '📵 Venda guardada no telemóvel (envia quando houver internet). Troco: ' + fmt(troco) : '✅ Venda registada! Troco: ' + fmt(troco), 'ok');
     ultimaVenda = { id: vendaId, numeroDia, total, recebido, troco, itens: itensVenda, data: new Date(agora), pendente: true };
@@ -968,7 +968,7 @@ function renderListaProdutos(){
   const div = document.getElementById('lista-produtos');
   if(!produtos.length){ div.innerHTML='<div class="vazio">Sem produtos. Toca em <b>➕ Novo</b>.</div>'; return; }
   div.innerHTML = lista.map(p=>{
-    const st=parseInt(p.stock)||0;
+    const st=spapQ(p.stock);
     const img = p.imagem ? `<img src="${p.imagem}" style="width:48px;height:48px;border-radius:10px;object-fit:cover;">` : `<div style="width:48px;height:48px;border-radius:10px;background:#f1f5f9;display:flex;align-items:center;justify-content:center;font-size:22px;"><img class="spap-carro" src="icons3d/cart.png" alt="" draggable="false"></div>`;
     return `<div class="item" onclick="abrirFormProduto('${p.id}')">
       ${img}
@@ -1178,7 +1178,7 @@ async function avisoDespacho(){
   div.innerHTML = desp.map((d,i)=>{
     const dt=new Date(d.criado_em).toLocaleString('pt-PT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
     const itens=(d.itens||[]);
-    const tot=itens.reduce((s,it)=>s+(parseInt(it.enviado)||0),0);
+    const tot=itens.reduce((s,it)=>s+(spapQ(it.enviado)),0);
     return `<div style="border:1px solid var(--borda);border-radius:14px;padding:12px;margin-bottom:12px;">
       <div style="font-weight:800;">Despacho · ${dt}</div>
       <div style="font-size:12px;color:var(--suave);margin:4px 0 8px;">${itens.length} produto(s) · ${tot} unidade(s)</div>
@@ -1195,10 +1195,10 @@ async function confirmarDespacho(i){
   if(!(await bancaConfirmar('Confirmar o despacho?','O stock dos produtos vai aumentar.',{icone:'🚚',ok:'Confirmar'}))) return;
   try{
     for(const it of (d.itens||[])){
-      const q=parseInt(it.enviado)||0; if(!q) continue;
+      const q=spapQ(it.enviado); if(!q) continue;
       if(it.produto_id){ try{ await spapMexerStock(it.produto_id,q,true); }catch(e){}
-        const p=produtos.find(x=>x.id===it.produto_id); if(p) p.stock=(parseInt(p.stock)||0)+q; }
-      else { const p=produtos.find(x=>(x.nome||'').toLowerCase()===(it.nome||'').toLowerCase()); if(p){ try{ await spapMexerStock(p.id,q,true); }catch(e){} p.stock=(parseInt(p.stock)||0)+q; } }
+        const p=produtos.find(x=>x.id===it.produto_id); if(p) p.stock=spapQ(spapQ(p.stock)+q); }
+      else { const p=produtos.find(x=>(x.nome||'').toLowerCase()===(it.nome||'').toLowerCase()); if(p){ try{ await spapMexerStock(p.id,q,true); }catch(e){} p.stock=spapQ(spapQ(p.stock)+q); } }
     }
     await supabaseClient.from('despachos').update({estado:'confirmado'}).eq('id',d.id);
     renderProdutos(); toast('✅ Despacho confirmado. Stock atualizado.','ok'); avisoDespacho();
@@ -1264,7 +1264,7 @@ async function pdRegistar(id){
     bancaGuardarOp({ tipo:'perda', rotulo:'Perda: '+p.nome, passos:[
       { t:'rpc', fn:'baixar_stock', args:{ p_id:id, p_qtd:q }, opcional:true },
       { t:'insert', tabela:'perdas', opcional:true, linhas:[{ id: bancaUUID(), loja_id:sessao.lojaId, produto_id:id, produto_nome:p.nome, quantidade:q, motivo:motivo, feito_por:sessao.vendedor, estado:'confirmado', criado_em: new Date().toISOString() }] } ]});
-    p.stock=(parseInt(p.stock)||0)-q; bancaGuardarProdutos(sessao.lojaId, produtos);
+    p.stock=spapQ(spapQ(p.stock)-q); bancaGuardarProdutos(sessao.lojaId, produtos);
     renderProdutos();
     fecharFolha('folha-perda');
     toast('📉 Perda registada: '+q+'x '+p.nome,'ok');
@@ -1378,7 +1378,7 @@ async function retDevolver(id){
       { t:'insert', tabela:'venda_itens', opcional:true, linhas:[{ id: bancaUUID(), venda_id: devId, loja_id: sessao.lojaId, produto_nome: p.nome, qtd: -q, preco_unitario: q ? (reembolso/q) : 0 }] } ]});
     bancaRegistarNoDia(sessao.lojaId, { id: devId, total: -(reembolso), numero: 0, criado: agoraD, vendedor: sessao.vendedor || null, devolucao: true,
       itens: [{ nome: p.nome, qtd: -q, preco: q ? (reembolso/q) : 0 }] });
-    p.stock=(parseInt(p.stock)||0)+q; bancaGuardarProdutos(sessao.lojaId, produtos);
+    p.stock=spapQ(spapQ(p.stock)+q); bancaGuardarProdutos(sessao.lojaId, produtos);
     renderProdutos();
     fecharFolha('folha-retornar');
     toast('✅ '+q+'x '+p.nome+' devolvido(s). Stock reposto.','ok');
@@ -1472,7 +1472,7 @@ function toast(msg, tipo){
 .bvd-sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.25);transition:transform .22s cubic-bezier(.3,1.3,.5,1);}
 .bvd.on .bvd-sw{background:linear-gradient(90deg,#38bdf8,#818cf8);} .bvd.on .bvd-sw::after{transform:translateX(20px);}
 </style>
-<script src="spap-vidro.js?v=10"></script>
+<script src="spap-vidro.js?v=11"></script>
 <script>
 // Modo vidro da Banca: liga/desliga nas Definições; todas as folhas e janelas que abrirem ficam em vidro
 function bancaVidroPintar(){ var on=!!(window.spapVidro&&spapVidro.ligado()), b=document.getElementById('bvd'); if(!b) return;

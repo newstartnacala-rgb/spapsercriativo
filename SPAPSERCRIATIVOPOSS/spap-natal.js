@@ -145,7 +145,7 @@
     g.globalAlpha = 1;
   }
 
-  function parado() { return document.hidden || doc.classList.contains('def-aberta'); }
+  function parado() { return document.hidden || doc.classList.contains('def-aberta') || doc.classList.contains('spap-descanso'); }
   function ciclo(agora) {
     rafId = 0;
     if (!campos.length || reduzir) return;
@@ -162,6 +162,8 @@
     if (campos.some(function (c) { return c.morto; })) campos = campos.filter(function (c) { return !c.morto; });
   }
   function arrancar() { if (!rafId && !reduzir && !parado() && campos.length) { ultimo = performance.now(); rafId = requestAnimationFrame(ciclo); } }
+
+  window.addEventListener('spap-acordou', function () { arrancar(); });
 
   var ro = window.ResizeObserver ? new ResizeObserver(function (es) { es.forEach(function (e) { var c = e.target.__spapNeve; if (c) medir(c); }); }) : null;
   var io = window.IntersectionObserver ? new IntersectionObserver(function (es) { es.forEach(function (e) { var c = e.target.__spapNeve; if (c) { c.visivel = e.isIntersecting; if (c.visivel) { medir(c); arrancar(); } } }); }) : null;

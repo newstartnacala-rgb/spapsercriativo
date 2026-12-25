@@ -23,7 +23,7 @@ if (!Element.prototype.matches) { Element.prototype.matches = Element.prototype.
 <script src="supabase-js-2.84.0.js"></script>
 <script>if (typeof supabase === "undefined") document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.84.0/dist/umd/supabase.js"><\/script>');</script>
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="spap-leitor.js?v=2.9.309"></script>
+<script src="spap-leitor.js?v=2.9.311"></script>
 <script src="spap-video.js?v=3"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js"></script>
 <style>
@@ -684,7 +684,7 @@ if (!Element.prototype.matches) { Element.prototype.matches = Element.prototype.
   #overlay-visao-geral .vg-fbtn.ativo { background:var(--az-grad) !important; color:#fff !important; border-color:transparent !important; box-shadow:0 8px 18px rgba(13,95,240,.32); }
   #lista-produtos-painel .prod-item { cursor:pointer; position:relative; -webkit-tap-highlight-color:transparent; user-select:none; transition:transform .12s, border-color .15s, background .15s, box-shadow .15s; }
   #lista-produtos-painel .prod-item:active { transform:scale(.985); }
-  #lista-produtos-painel .pp-mais { text-align:center; color:#64748b; font-size:13px; font-weight:600; padding:14px; }
+  #vh-mais,#lista-produtos-painel .pp-mais { text-align:center; color:#64748b; font-size:13px; font-weight:600; padding:14px; }
   #lista-produtos-painel .prod-item .prod-info { min-width:0; flex:1; }
   #lista-produtos-painel .prod-marca { width:24px; height:24px; border-radius:50%; border:2px solid #cbd5e1; background:#fff; flex:none; display:flex; align-items:center; justify-content:center; color:#fff; font-size:14px; font-weight:900; transition:all .15s; }
   #lista-produtos-painel .prod-item.sel { border-color:#2563eb !important; background:#eff6ff; box-shadow:0 0 0 2px rgba(37,99,235,.25), 0 6px 16px rgba(29,85,190,.12); }
@@ -1145,11 +1145,11 @@ html.escuro #gc-modal{filter:invert(1) hue-rotate(180deg);}
   }
   try{ if(localStorage.getItem('monitor_escuro')==='1') document.documentElement.classList.add('escuro'); }catch(e){}
 </script>
-<script src="app-android.js?v=2.9.309" defer></script>
+<script src="app-android.js?v=2.9.311" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:wght@700;800&family=Cinzel:wght@700;800;900&family=Montserrat:wght@600;700&display=swap" rel="stylesheet">
-<script src="spap-leve.js?v=2"></script>
-<script src="spap-natal.js?v=4"></script>
+<script src="spap-leve.js?v=3"></script>
+<script src="spap-natal.js?v=5"></script>
 </head>
 <body>
 <script>
@@ -1180,7 +1180,8 @@ html.escuro #gc-modal{filter:invert(1) hue-rotate(180deg);}
 /* Ecrã de abertura: barra de progresso com passos; no máximo 6 segundos.
    fecharTelaCarregando() termina a barra, o carrinho parte e o ecrã desaparece. */
 (function () {
-  var t0 = Date.now(), MAX = 6000, MIN = 2000, fechado = false;
+  var t0 = Date.now(), MAX = 6000, MIN = 1200, fechado = false;
+  try { var _lv = localStorage.getItem('spap_leve'), _dm = navigator.deviceMemory; if (_lv === '1' || (_lv !== '0' && (localStorage.getItem('spap_leve_auto') === '1' || (_dm && _dm <= 4)))) MIN = 500; } catch (e) {}   // modo leve: sem espera obrigatória
   var passos = [[0, 'A ligar à loja…'], [22, 'A carregar produtos…'], [48, 'A contar as vendas de hoje…'], [74, 'A preparar o painel…']];
   var prog = document.getElementById('tc-prog'), pct = document.getElementById('tc-pct'), msg = document.getElementById('tc-msg');
   function pintar(v, texto) {
@@ -1818,7 +1819,7 @@ html.escuro #gc-modal{filter:invert(1) hue-rotate(180deg);}
 </div>
 
 <script src="spap-erros.js?v=2"></script>
-<script src="supabase-config.js?v=7"></script>
+<script src="supabase-config.js?v=9"></script>
 <script src="spap-fotos.js?v=1"></script>
 <script src="spap-atualizando.js?v=2"></script>
 <script src="spap-avisos.js?v=7"></script>
@@ -1827,9 +1828,9 @@ html.escuro #gc-modal{filter:invert(1) hue-rotate(180deg);}
 <script src="spap-expirou.js?v=2"></script>
 <script src="spap-suporte.js?v=6"></script>
 <script src="spap-pc.js?v=1" defer></script>
-<script src="spap-contador.js?v=1"></script>
+<script src="spap-contador.js?v=2"></script>
 <script src="spap-alertas.js?v=2"></script>
-<script src="spap-vidro.js?v=10"></script>
+<script src="spap-vidro.js?v=11"></script>
 <script src="spap-personalizar.js?v=7"></script>
 <script>
 // Alertas do sistema (irregularidades) — sino no topo do Monitor
@@ -2091,7 +2092,7 @@ async function iniciarMonitor() {
   atualizarDataHoje();
   await carregarTudo();
   aplicarModoGerente();
-  intervalo = setInterval(() => { if (!window._saCodAberto) carregarTudo(); }, 30000);
+  intervalo = setInterval(() => { if (window._saCodAberto) return; if (document.hidden && window._rtVendasOk) return; carregarTudo(); }, 30000);   // escondido com tempo real ligado: as vendas novas chegam na mesma pelo canal
   verificarNotifStatus();
   ligarVendasTempoReal();
   // fotos antigas (base64) → armazém, em segundo plano (só depois de o SQL v2.9.296 ser corrido)
@@ -2172,7 +2173,7 @@ function ligarVendasTempoReal() {
 }
 // Canal de tempo real SÓ da loja aberta (o servidor deixa de trabalhar para as vendas das outras lojas).
 // Escuta só «vendas»: os itens chegam um instante depois e são apanhados pelas recargas logo a seguir.
-let _canalVendasAlvo = null, _esperaRt = null;
+let _canalVendasAlvo = null, _esperaRt = null, _esperaIt1 = null, _esperaIt2 = null;
 function _aoMudarVenda(payload) {
   const v = (payload && (payload.new || payload.old)) || {};
   if (!(isSuperAdmin && modoGeral) && v.loja_id && v.loja_id !== lojaId) return;
@@ -2180,7 +2181,12 @@ function _aoMudarVenda(payload) {
   clearTimeout(_esperaRt);
   _esperaRt = setTimeout(() => _recarregarVendasJa(nova), 700);
   // os itens da venda entram logo a seguir: mais duas recargas leves (só pedem o que é novo)
-  if (nova) { setTimeout(() => _recarregarVendasJa(false), 2200); setTimeout(() => _recarregarVendasJa(false), 6000); }
+  // (várias vendas seguidas partilham as mesmas recargas; a última só corre se ainda faltarem itens)
+  if (nova) {
+    clearTimeout(_esperaIt1); clearTimeout(_esperaIt2);
+    _esperaIt1 = setTimeout(() => _recarregarVendasJa(false), 2200);
+    _esperaIt2 = setTimeout(() => { const h = Date.now() - 10 * 60e3; if (todasVendas.some(x => _ts(x) > h && !(x.venda_itens || []).length)) _recarregarVendasJa(false); }, 6000);
+  }
 }
 function _ligarCanalVendas() {
   try {
@@ -2582,20 +2588,61 @@ function mostrarLojaEmCache() {
   const c = _cacheLojas.get(_chaveLojaAtual());
   if (c) { todasVendas = c.vendas.slice(); todosProdutos = c.produtos; todosMemb = c.memb; _aplicarImagens(_chaveLojaAtual()); }
   else { todasVendas = []; todosProdutos = []; todosMemb = []; }
-  try { aplicarDiaHome(); renderVendasHistorico(filtroVendasAtivo); } catch (e) {}
+  _assinPintada = null;
+  try { aplicarDiaHome(); _pintarHistorico(); } catch (e) {}
   return !!c;
 }
 // só registos das lojas normais (no modo «Todas as Lojas» do Super Admin)
 function _soLojas(lista) { const ok = new Set((todasLojas || []).map(l => String(l.id))); return (lista || []).filter(x => ok.has(String(x.loja_id))); }
-// ===== TRÁFEGO MÍNIMO (v2.9.309) =====
+// ===== TRÁFEGO MÍNIMO (v2.9.311) =====
 // Vendas: o histórico fica guardado no aparelho e, de cada vez, só se pedem as vendas NOVAS (as vendas nunca
 // mudam depois de gravadas). De 5 em 5 min uma verificação leve (só uma contagem) confirma que nada falta.
 // Produtos: só texto + URL da foto e, depois da 1.ª vez, só o que mudou (com o SQL v2.9.296; sem ele, como antes).
 const _fase2 = new Set();
 const _vendasInc = new Map();      // chave → { lista, cursor, completo, tRecon }
-const _VENDAS_MAX = 6000;
+const _VENDAS_MAX = 20000;
+// O servidor devolve no máximo 1000 linhas por pedido: pede página a página até ao fim (ou até ao limite).
+// Se uma página falhar devolve o erro — quem chama nunca guarda um histórico cortado como se fosse completo.
+async function _todasPaginas(pedir, max) {
+  const TAM = 1000, vistos = new Set(); let tudo = [];
+  for (let de = 0; de < (max || _VENDAS_MAX); de += TAM) {
+    const { data, error } = await pedir().order('criado_em', { ascending: false }).order('id', { ascending: false }).range(de, de + TAM - 1);
+    if (error) return { data: null, error };
+    (data || []).forEach(v => { if (!vistos.has(v.id)) { vistos.add(v.id); tudo.push(v); } });   // entrou uma venda a meio: não repete
+    if (!data || data.length < TAM) break;
+  }
+  return { data: tudo, error: null };
+}
+// Data da venda em número, calculada uma só vez por venda
+const _tsMapa = new WeakMap();
+function _ts(v) { let t = _tsMapa.get(v); if (t === undefined) { t = new Date(v.criado_em).getTime(); _tsMapa.set(v, t); } return t; }
+// Produto pelo nome sem percorrer a lista toda (com 800 produtos e 5000 vendas eram milhões de comparações)
+let _pnLista = null, _pnTam = -1, _pnMapa = null;
+function _prodNome(nome) {
+  if (_pnLista !== todosProdutos || _pnTam !== todosProdutos.length) {
+    _pnMapa = new Map(); todosProdutos.forEach(p => { if (p && !_pnMapa.has(p.nome)) _pnMapa.set(p.nome, p); });
+    _pnLista = todosProdutos; _pnTam = todosProdutos.length;
+  }
+  return _pnMapa.get(nome);
+}
+// Resumo do que está no ecrã: se nada mudou desde a última vez, não se redesenha nada
+let _assinPintada = null;
+function _assinatura() {
+  let h = 0; const mais = x => { h = (h * 31 + x) | 0; };
+  for (const v of todasVendas) { mais(_ts(v)); mais(Math.round((parseFloat(v.total) || 0) * 100)); mais((v.venda_itens || []).length); }
+  let g = 0; for (const p of todosProdutos) { const s = p.id + '|' + p.nome + '|' + p.preco + '|' + p.preco_compra + '|' + p.stock + '|' + p.categoria + '|' + (p.imagem ? String(p.imagem).length : 0); for (let i = 0; i < s.length; i++) g = (g * 31 + s.charCodeAt(i)) | 0; }
+  const a = new Date();
+  return [_chaveLojaAtual(), todasVendas.length, h, todosProdutos.length, g, a.toDateString(), a.getHours(), lojaVendedores.join()].join('~');
+}
+// Separador «Vendas»: só se desenha quando está à vista (ao abrir o separador fica logo certo)
+let _vendasPorPintar = false;
+function _pintarHistorico() {
+  const pg = document.getElementById('pag-vendas');
+  if (pg && !pg.classList.contains('ativa')) { _vendasPorPintar = true; return; }
+  _vendasPorPintar = false; renderVendasHistorico(filtroVendasAtivo);
+}
 function _maxData(lista) { let m = null; for (const v of lista) { if (v && v.criado_em && (!m || new Date(v.criado_em) > new Date(m))) m = v.criado_em; } return m; }
-function _ordenarVendas(l) { return l.sort((a, b) => new Date(b.criado_em) - new Date(a.criado_em)); }
+function _ordenarVendas(l) { return l.sort((a, b) => _ts(b) - _ts(a)); }
 function _juntarVendas(est, novas) {
   if (!novas || !novas.length) return false;
   const pos = new Map(est.lista.map((v, i) => [v.id, i])); let mudou = false;
@@ -2611,14 +2658,15 @@ function _juntarVendas(est, novas) {
 let _guardarVendasT = {};
 function _guardarVendasDepois(chave) {
   clearTimeout(_guardarVendasT[chave]);
-  _guardarVendasT[chave] = setTimeout(() => { const e = _vendasInc.get(chave); if (e && e.completo && window.spapFotos) spapFotos.dadosGuardar('mon_vendas_' + chave, { lista: e.lista, cursor: e.cursor, t: Date.now() }); }, 3000);
+  _guardarVendasT[chave] = setTimeout(() => { const e = _vendasInc.get(chave); if (e && e.completo && window.spapFotos) spapFotos.dadosGuardar('mon_vendas_' + chave, { lista: e.lista, cursor: e.cursor, t: Date.now(), inteiro: 1 }); }, 3000);
 }
 async function _estadoVendas(chave) {
   let e = _vendasInc.get(chave); if (e) return e;
   try {
     const g = window.spapFotos ? await spapFotos.dadosLer('mon_vendas_' + chave) : null;
     // cópia com menos de 30 dias: continua a partir dela (senão, começa de novo)
-    if (g && Array.isArray(g.lista) && g.cursor && Date.now() - (g.t || 0) < 30 * 864e5) { e = { lista: g.lista, cursor: g.cursor, completo: true, tRecon: 0 }; _vendasInc.set(chave, e); return e; }
+    // (cópias antigas com 1000 ou mais vendas podem ter ficado cortadas nas 1000 mais recentes: descarrega de novo uma vez)
+    if (g && Array.isArray(g.lista) && g.cursor && (g.inteiro || g.lista.length < 1000) && Date.now() - (g.t || 0) < 30 * 864e5) { e = { lista: g.lista, cursor: g.cursor, completo: true, tRecon: 0 }; _vendasInc.set(chave, e); return e; }
   } catch (x) {}
   return null;
 }
@@ -2633,7 +2681,7 @@ async function _reconciliarVendas(chave, loja, est) {
   const locais = est.lista.filter(v => v.criado_em >= desde3 || new Date(v.criado_em) >= new Date(desde3));
   const semItens = locais.filter(v => !(v.venda_itens || []).length && Date.now() - new Date(v.criado_em).getTime() > 120000).map(v => v.id);
   if (count === locais.length && !semItens.length) return false;
-  const { data: ids, error: e2 } = await supabaseClient.from('vendas').select('id').eq('loja_id', loja).gte('criado_em', desde3);
+  const { data: ids, error: e2 } = await _todasPaginas(() => supabaseClient.from('vendas').select('id').eq('loja_id', loja).gte('criado_em', desde3));
   if (e2 || !ids) return false;
   const noServidor = new Set(ids.map(x => x.id)), aqui = new Set(locais.map(v => v.id));
   const faltam = ids.map(x => x.id).filter(id => !aqui.has(id)).concat(semItens.filter(id => noServidor.has(id)));
@@ -2665,8 +2713,8 @@ async function carregarTudo() {
   const est = geral ? null : await _estadoVendas(chave);
   if (meu !== _pedidoCarga) return;
   const pVendas = (est && est.cursor)
-    ? supabaseClient.from('vendas').select('*, venda_itens(*)').eq('loja_id', lojaDoPedido).gte('criado_em', new Date(new Date(est.cursor).getTime() - 120000).toISOString()).order('criado_em', {ascending:false})
-    : daLoja(supabaseClient.from('vendas').select('*, venda_itens(*)')).gte('criado_em', desde).order('criado_em', {ascending:false});
+    ? _todasPaginas(() => supabaseClient.from('vendas').select('*, venda_itens(*)').eq('loja_id', lojaDoPedido).gte('criado_em', new Date(new Date(est.cursor).getTime() - 120000).toISOString()))
+    : _todasPaginas(() => daLoja(supabaseClient.from('vendas').select('*, venda_itens(*)')).gte('criado_em', desde));
   const prodAntigo = () => daLoja(supabaseClient.from('produtos').select(COLS_P)).order('nome');
   const pProd = (!geral && window.spapFotos)
     ? spapFotos.sincronizarProdutos({ lojaId: lojaDoPedido, cols: COLS_P, base: (cache && cache.produtos) || ((spapLerLocal('mon_' + chave) || {}).v || {}).produtos || [], chave: 'mon_cursor_' + chave, ordem: 'nome', semFotosAntigas: true })
@@ -2683,7 +2731,8 @@ async function carregarTudo() {
     const loc = spapLerLocal('mon_' + chave);
     if (loc && loc.v) {
       todasVendas = loc.v.vendas || []; todosProdutos = loc.v.produtos || []; todosMemb = loc.v.memb || [];
-      try { aplicarDiaHome(); renderVendasHistorico(filtroVendasAtivo); } catch (e) {}
+      _assinPintada = null;
+      try { aplicarDiaHome(); _pintarHistorico(); } catch (e) {}
       mostrarNotif('📡 Sem internet — a mostrar os dados guardados às ' + new Date(loc.t).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' }) + '. Atualiza sozinho quando a internet voltar.');
       return;
     }
@@ -2728,14 +2777,14 @@ async function carregarTudo() {
   if (geral) todosProdutos = _soLojas(todosProdutos);
   _cacheLojas.set(chave, { vendas: todasVendas.slice(), produtos: todosProdutos, memb: todosMemb, completo: !!((cache && cache.completo) || (est && est.completo)), tCompleto: (cache && cache.tCompleto) || 0, t: Date.now(), tMemb: (r3 && r3._guardado && cache) ? (cache.tMemb || 0) : Date.now() });
   // guarda no aparelho para abrir sem internet (só as vendas de ontem e hoje; produtos sem fotos em base64 — só o URL curto)
-  if (!r1.error) spapGuardarLocal('mon_' + chave, { vendas: recentes, produtos: todosProdutos.map(p => (p && p.imagem && !/^https?:/i.test(p.imagem)) ? Object.assign({}, p, { imagem: null }) : p), memb: todosMemb });
-  aplicarDiaHome();
-  renderVendasHistorico(filtroVendasAtivo);
+  const _assin = _assinatura(), _mudouAlgo = _assin !== _assinPintada;
+  if (!r1.error && _mudouAlgo) spapGuardarLocal('mon_' + chave, { vendas: recentes, produtos: todosProdutos.map(p => (p && p.imagem && !/^https?:/i.test(p.imagem)) ? Object.assign({}, p, { imagem: null }) : p), memb: todosMemb });
+  if (_mudouAlgo) { _assinPintada = _assin; aplicarDiaHome(); _pintarHistorico(); }
   const vendasHojeReal = todasVendas.filter(v => v.criado_em >= inicioHoje);
   verificarNovasVendas(vendasHojeReal);
   // Se algum sub-painel estiver aberto, re-renderiza com os dados novos
-  { var _pp = document.getElementById('painel-produtos'); if (_pp && _pp.classList.contains('aberto')) renderProdutosSubPainel(); }
-  { var _ps = document.getElementById('painel-stock'); if (_ps && _ps.classList.contains('aberto')) renderStockSubPainel(); }
+  { var _pp = document.getElementById('painel-produtos'); if (_mudouAlgo && _pp && _pp.classList.contains('aberto')) renderProdutosSubPainel(); }
+  { var _ps = document.getElementById('painel-stock'); if (_mudouAlgo && _ps && _ps.classList.contains('aberto')) renderStockSubPainel(); }
 
   // Imagens dos produtos: em segundo plano, guardadas por loja (não atrasam o ecrã)
   _carregarImagensProdutos(chave, daLoja, meu);
@@ -2749,7 +2798,7 @@ async function carregarTudo() {
             _guardarVendasDepois(chave);
             if (meu !== _pedidoCarga || _chaveLojaAtual() !== chave) return;
             todasVendas = est.lista.slice(); const c3 = _cacheLojas.get(chave); if (c3) c3.vendas = todasVendas.slice();
-            aplicarDiaHome(); renderVendasHistorico(filtroVendasAtivo);
+            _assinPintada = _assinatura(); aplicarDiaHome(); _pintarHistorico();
           }
         } catch (e) {}
       })();
@@ -2762,7 +2811,7 @@ async function carregarTudo() {
     _fase2.add(chave);
     (async () => {
       try {
-        let { data, error } = await daLoja(supabaseClient.from('vendas').select('*, venda_itens(*)')).order('criado_em', {ascending:false});
+        let { data, error } = await _todasPaginas(() => daLoja(supabaseClient.from('vendas').select('*, venda_itens(*)')));
         if (error || !data) return;
         if (geral) data = _soLojas(data);
         const atual = _cacheLojas.get(chave);
@@ -2776,8 +2825,7 @@ async function carregarTudo() {
         }
         if (meu !== _pedidoCarga || _chaveLojaAtual() !== chave) return;   // já se mudou de loja
         todasVendas = data.slice();
-        aplicarDiaHome();
-        renderVendasHistorico(filtroVendasAtivo);
+        _assinPintada = _assinatura(); aplicarDiaHome(); _pintarHistorico();
       } catch (e) {} finally { _fase2.delete(chave); }
     })();
   }
@@ -2795,10 +2843,8 @@ function aplicarDiaHome() {
     fim = new Date(ini); fim.setDate(fim.getDate() + 1);
     ehHoje = true;
   }
-  let vendasDia = todasVendas.filter(v => {
-    const d = new Date(v.criado_em);
-    return d >= ini && d < fim;
-  });
+  const _i = ini.getTime(), _f = fim.getTime();
+  let vendasDia = todasVendas.filter(v => { const t = _ts(v); return t >= _i && t < _f; });
   renderChipsVendedores(vendasDia);
   if (vendedorFiltro !== 'todos') vendasDia = vendasDia.filter(v => (v.vendedor_codigo||'') === vendedorFiltro);
   renderHome(vendasDia);
@@ -2909,8 +2955,8 @@ function renderTop10() {
   document.getElementById('lista-top-produtos').innerHTML = top.length === 0
     ? '<div class="vazio-rico"><div class="vr-pedestal vr-anim"><span class="vrp-br b1">✦</span><span class="vrp-br b2">✦</span><span class="vrp-br b3">✦</span><img src="icons3d/package.png" alt=""></div><div class="vr-tit">Sem dados ainda</div><div class="vr-sub">As vendas aparecerão aqui em breve.</div></div>'
     : '<div class="t10-dica">👆 Toque 2 vezes na imagem para a ver em ecrã cheio</div>' + top.map(([nome,d],i) => {
-        const prod = todosProdutos.find(p => p.nome === nome);
-        const stock = prod ? (parseInt(prod.stock)||0) : null;
+        const prod = _prodNome(nome);
+        const stock = prod ? (spapQ(prod.stock)) : null;
         const stockTxt = stock === null ? '' : ` · 📦 resta ${stock}`;
         const stockCor = stock === null ? '' : (stock <= 5 ? 'color:#dc2626;font-weight:bold;' : 'color:#16a34a;');
         const nomeEsc = String(nome||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
@@ -2940,7 +2986,7 @@ function renderHome(vendasHoje) {
   vendasHoje.forEach(v => {
     const ehRet = parseFloat(v.total) < 0 || v.metodo === 'Retorno';
     (v.venda_itens || []).forEach(it => {
-      const prod = todosProdutos.find(p => p.nome === it.produto_nome);
+      const prod = _prodNome(it.produto_nome);
       const custo = prod ? (parseFloat(prod.preco_compra) || 0) : 0;
       const lucroItem = (parseFloat(it.preco_unitario) - custo) * it.qtd; // qtd já é negativa no retorno
       lucroDia += lucroItem;
@@ -3004,7 +3050,7 @@ function renderGraficoLinha(vendas) {
   const t0 = inicios[0].getTime(), tFim = horaFim.getTime() + 3600000;
   const vals = new Array(N).fill(0);
   fonte.forEach(v => {
-    const t = new Date(v.criado_em).getTime();
+    const t = _ts(v);
     if (t >= t0 && t < tFim) { const k = Math.floor((t - t0) / 3600000); if (k >= 0 && k < N) vals[k] += parseFloat(v.total) || 0; }
   });
   for (let k = 0; k < N; k++) vals[k] = Math.max(0, vals[k]);
@@ -3100,16 +3146,15 @@ function abrirCalendario(btn) {
   renderCalendario();
 }
 
+let _diasLista = null, _diasTot = null;
 function totalDoDia(dia) {
   // dia = objecto Date (início do dia)
-  const ini = new Date(dia.getFullYear(), dia.getMonth(), dia.getDate());
-  const fim = new Date(ini); fim.setDate(fim.getDate() + 1);
-  const vendasDia = todasVendas.filter(v => {
-    const d = new Date(v.criado_em);
-    return d >= ini && d < fim;
-  });
-  const total = vendasDia.reduce((sm, v) => sm + parseFloat(v.total), 0);
-  return { total, n: vendasDia.length };
+  // totais de todos os dias feitos numa só passagem (antes: todas as vendas percorridas 60 vezes)
+  if (_diasLista !== todasVendas) {
+    _diasLista = todasVendas; _diasTot = new Map();
+    todasVendas.forEach(v => { const k = new Date(_ts(v)).toDateString(); let d = _diasTot.get(k); if (!d) _diasTot.set(k, d = { total: 0, n: 0 }); d.total += parseFloat(v.total) || 0; d.n++; });
+  }
+  return _diasTot.get(dia.toDateString()) || { total: 0, n: 0 };
 }
 
 function renderCalendario() {
@@ -3201,6 +3246,20 @@ function filtrarVendas(periodo, btn) {
   renderVendasHistorico(periodo);
 }
 
+// Lista de vendas em blocos (como a dos produtos): desenha 60 e junta as seguintes à medida que se desce
+const _VH_PASSO = 60;
+let _vhLista = [], _vhN = 0, _vhPeriodo = null, _vhRaf = 0, _vhLigado = false;
+function _vhMais() {
+  const m = document.getElementById('vh-mais'); if (!m) return;
+  const ate = Math.min(_vhLista.length, _vhN + _VH_PASSO);
+  m.insertAdjacentHTML('beforebegin', _vhLista.slice(_vhN, ate).map(_vhItem).join('')); _vhN = ate;
+  if (_vhN >= _vhLista.length) m.remove(); else m.textContent = 'A mostrar ' + _vhN + ' de ' + _vhLista.length + ' vendas…';
+}
+function _vhPerto() { const m = document.getElementById('vh-mais'); if (!m) return false; const r = m.getBoundingClientRect(); return r.height > 0 && r.top < innerHeight + 700; }
+function _vhVigiar() {
+  if (_vhLigado) return; _vhLigado = true;
+  document.addEventListener('scroll', () => { if (_vhRaf || !document.getElementById('vh-mais')) return; _vhRaf = requestAnimationFrame(() => { _vhRaf = 0; let n = 0; while (_vhPerto() && n++ < 3) _vhMais(); }); }, { capture: true, passive: true });
+}
 function renderVendasHistorico(periodo) {
   const agora = new Date();
   let inicio;
@@ -3209,13 +3268,13 @@ function renderVendasHistorico(periodo) {
   else if (periodo === 'mes') inicio = new Date(agora.getFullYear(), agora.getMonth(), 1);
   else inicio = new Date(0);
 
-  const filtradas = todasVendas.filter(v => new Date(v.criado_em) >= inicio);
+  const filtradas = todasVendas.filter(v => _ts(v) >= inicio.getTime());
   const totalP = filtradas.reduce((s,v) => s+parseFloat(v.total), 0);
   // Lucro do período = (venda - custo) x qtd (retornos já subtraem por terem qtd negativa)
   let lucroP = 0;
   filtradas.forEach(v => {
     (v.venda_itens || []).forEach(it => {
-      const prod = todosProdutos.find(p => p.nome === it.produto_nome);
+      const prod = _prodNome(it.produto_nome);
       const custo = prod ? (parseFloat(prod.preco_compra) || 0) : 0;
       lucroP += (parseFloat(it.preco_unitario) - custo) * it.qtd;
     });
@@ -3230,9 +3289,14 @@ function renderVendasHistorico(periodo) {
         <div class="vr-resumo-l2"><span><img src="icons3d/coin.png" alt="">Lucro do período</span><b>MT ${lucroP.toFixed(2)}</b></div>
       </div>` : '';
 
+  // atualização do mesmo período: fica com as que já estavam à vista
+  _vhN = Math.min(filtradas.length, _vhPeriodo === periodo ? Math.max(_VH_PASSO, _vhN) : _VH_PASSO); _vhPeriodo = periodo; _vhLista = filtradas;
   document.getElementById('lista-vendas-historico').innerHTML = filtradas.length === 0
     ? '<div class="vazio-vendas"><div class="vv-arte"><img class="vv-recibo" src="icons3d/receipt.png" alt=""><img class="vv-carro" src="icons3d/cart.png" alt=""><img class="vv-info" src="icons3d/info.png" alt=""></div><div class="vv-tit">Nenhuma venda encontrada</div><div class="vv-sub">Ainda não há vendas registadas neste período.</div><button class="vv-btn" onclick="atualizarMonitor(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 1-15.4 6.4L3 16"/><path d="M3 21v-5h5"/><path d="M3 12a9 9 0 0 1 15.4-6.4L21 8"/><path d="M21 3v5h-5"/></svg>Atualizar</button></div>'
-    : filtradas.map(v => {
+    : filtradas.slice(0, _vhN).map(_vhItem).join('') + (_vhN < filtradas.length ? '<div id="vh-mais" class="pp-mais" onclick="_vhMais()">A mostrar ' + _vhN + ' de ' + filtradas.length + ' vendas…</div>' : '');
+  _vhVigiar();
+}
+function _vhItem(v) {
         const dt = new Date(v.criado_em).toLocaleString('pt-PT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
         const val = parseFloat(v.total);
         const nitens = v.venda_itens ? v.venda_itens.length : 0;
@@ -3245,7 +3309,6 @@ function renderVendasHistorico(periodo) {
           </div>
           <div class="venda-valor-grande ${val>=500?'destaque':''}" style="${ehRet?'color:#dc2626;':''}">${ehRet?'− MT '+Math.abs(val).toFixed(2):'MT '+val.toFixed(2)}</div>
         </div>`;
-      }).join('');
 }
 
 // ===== SUB-PAINÉIS =====
@@ -3556,13 +3619,15 @@ async function salvarEdicaoProduto(id, tinhaImg) {
     nome: document.getElementById('ed-nome').value.trim(),
     preco: parseFloat(document.getElementById('ed-preco').value) || 0,
     preco_compra: parseFloat(document.getElementById('ed-compra').value) || null,
-    stock: parseInt(document.getElementById('ed-stock').value) || 0,
+    stock: p.unidade === 'kg' ? spapQ(document.getElementById('ed-stock').value) : (parseInt(document.getElementById('ed-stock').value) || 0),
     codigo: document.getElementById('ed-codigo').value.trim(),
     codbarras: document.getElementById('ed-codbarras').value.trim(),
     categoria: document.getElementById('ed-categoria').value,
     subcategoria: (document.getElementById('ed-subcategoria') && document.getElementById('ed-subcategoria').value) || null,
     unidade: (document.getElementById('ed-unidade') && document.getElementById('ed-unidade').value) || 'un'
   };
+  // Stock não mexido no formulário → não se grava (o número do ecrã pode ser antigo e desfazia vendas ou o inventário)
+  { const _es = document.getElementById('ed-stock'); if (_es.value === _es.defaultValue) delete dados.stock; }
   if (editImagemBase64) dados.imagem = editImagemBase64;
   if (!dados.nome) { mostrarNotif('❌ O nome é obrigatório.', true); return; }
   // foto: vai para o armazém (WebP leve); na base de dados fica só o endereço curto
@@ -3592,7 +3657,7 @@ async function salvarEdicaoProduto(id, tinhaImg) {
     const mud = [];
     if ((p.nome||'') !== dados.nome) mud.push('nome: "'+(p.nome||'')+'" → "'+dados.nome+'"');
     if (Math.abs(precoAntigo - (parseFloat(dados.preco)||0)) > 0.001) mud.push('preço: MT '+precoAntigo+' → MT '+(parseFloat(dados.preco)||0));
-    if ((parseInt(p.stock)||0) !== (parseInt(dados.stock)||0)) mud.push('stock: '+(parseInt(p.stock)||0)+' → '+(parseInt(dados.stock)||0));
+    if ((spapQ(p.stock)) !== (spapQ(dados.stock))) mud.push('stock: '+(spapQ(p.stock))+' → '+(spapQ(dados.stock)));
     if ((p.categoria||'') !== (dados.categoria||'')) mud.push('categoria: '+(p.categoria||'—')+' → '+(dados.categoria||'—'));
     registarAtividade('Editou produto', dados.nome + (mud.length ? ' ('+mud.join('; ')+')' : ''));
   } catch(e) {}
@@ -3675,7 +3740,7 @@ function scBuscar(v) { _scBusca = (v || '').toLowerCase(); renderStockSubPainel(
 function renderStockSubPainel(soLista) {
   const div = document.getElementById('lista-stock-painel');
   if (!div) return;
-  const todos = (todosProdutos || []).map(p => Object.assign({}, p, { _s: parseInt(p.stock) || 0 })).filter(p => p._s <= 5).sort((a, b) => a._s - b._s || String(a.nome).localeCompare(String(b.nome)));
+  const todos = (todosProdutos || []).map(p => Object.assign({}, p, { _s: spapQ(p.stock) })).filter(p => p._s <= 5).sort((a, b) => a._s - b._s || String(a.nome).localeCompare(String(b.nome)));
   const n = { todos: todos.length, zero: todos.filter(p => p._s === 0).length, baixo: todos.filter(p => p._s > 0).length, neg: todos.filter(p => p._s < 0).length };
   if (!todos.length) {
     div.innerHTML = '<div class="sc-ok"><div class="sc-ok-ico"><img src="icons3d/check.png" alt=""></div><div class="sc-ok-tit">Tudo em ordem</div><div class="sc-ok-sub">Nenhum produto com stock crítico. Os produtos com 5 unidades ou menos aparecem aqui.</div></div>';
@@ -4024,7 +4089,7 @@ function renderRelatoriosSubPainel() {
   function calcLucro(vendas) {
     let lucro = 0;
     vendas.forEach(v => (v.venda_itens||[]).forEach(it => {
-      const prod = todosProdutos.find(p => p.nome === it.produto_nome);
+      const prod = _prodNome(it.produto_nome);
       const custo = prod ? (parseFloat(prod.preco_compra)||0) : 0;
       lucro += (parseFloat(it.preco_unitario) - custo) * it.qtd;
     }));
@@ -4248,7 +4313,7 @@ function exportarPDF() {
   const linhas = todosProdutos.map((p, i) => {
     const preco = parseFloat(p.preco) || 0;
     const custo = parseFloat(p.preco_compra) || 0;
-    const stock = parseInt(p.stock) || 0;
+    const stock = spapQ(p.stock);
     const valorVenda = preco * stock;      // quanto vale este produto em stock (a preço de venda)
     const valorCusto = custo * stock;
     totalStock += stock;
@@ -4274,9 +4339,9 @@ function exportarPDF() {
       if (new Date(v.criado_em) < ini) return;
       vend += parseFloat(v.total) || 0;
       (v.venda_itens || []).forEach(it => {
-        const prod = todosProdutos.find(x => x.nome === it.produto_nome);
+        const prod = _prodNome(it.produto_nome);
         const custo = prod ? (parseFloat(prod.preco_compra) || 0) : 0;
-        luc += (parseFloat(it.preco_unitario) - custo) * (parseInt(it.qtd) || 0);
+        luc += (parseFloat(it.preco_unitario) - custo) * (spapQ(it.qtd));
       });
     });
     return { vend, luc };
@@ -4358,7 +4423,7 @@ async function exportarInventarioExcel() {
     let totalStock = 0, totalValor = 0;
     (todosProdutos||[]).forEach(p => {
       const preco = parseFloat(p.preco)||0;
-      const stock = parseInt(p.stock)||0;
+      const stock = spapQ(p.stock);
       const valor = preco*stock;
       totalStock += stock; totalValor += valor;
       linhas.push([p.nome||'', p.codigo||'', p.categoria||'', preco, stock, valor]);
@@ -4376,7 +4441,7 @@ async function exportarInventarioExcel() {
 function _dadosVerificacao() {
   const rows = [];
   (todosProdutos||[]).forEach(p => {
-    const st = parseInt(p.stock)||0;
+    const st = spapQ(p.stock);
     const pv = parseFloat(p.preco)||0;
     let contado = null;
     if (modoEquipaAtivo && window._totaisEquipa && (p.id in window._totaisEquipa)) contado = window._totaisEquipa[p.id];
@@ -4428,7 +4493,7 @@ async function abrirRelatorioAvancado() {
       receita += parseFloat(v.total) || 0;
       (v.venda_itens||[]).forEach(it => {
         const nome = it.produto_nome || '—';
-        const q = Math.abs(parseInt(it.qtd) || 0);
+        const q = Math.abs(spapQ(it.qtd));
         const pv = parseFloat(it.preco_unitario) || 0;
         const prod = (todosProdutos||[]).find(p => p.nome === nome);
         const custo = prod ? (parseFloat(prod.preco_compra) || 0) : 0;
@@ -4513,7 +4578,7 @@ async function montarRastreio(id) {
     const { data: vendas } = await supabaseClient.from('vendas').select('criado_em, venda_itens(*)').eq('loja_id', lojaId).order('criado_em',{ascending:false}).limit(500);
     (vendas||[]).forEach(v => (v.venda_itens||[]).forEach(it => {
       if ((it.produto_id && it.produto_id===id) || (it.nome && it.nome===p.nome)) {
-        const q = parseInt(it.qtd)||0; totalVendido += q; if (!ultimaVenda) ultimaVenda = v.criado_em;
+        const q = spapQ(it.qtd); totalVendido += q; if (!ultimaVenda) ultimaVenda = v.criado_em;
         eventos.push({ data:v.criado_em, emoji:'💰', cor:'#0891b2', titulo:'Vendido × '+q, detalhe:'MT '+((parseFloat(it.preco)||0)*q).toFixed(2), delta:-q });
       }
     }));
@@ -4522,20 +4587,20 @@ async function montarRastreio(id) {
     const { data: desp } = await supabaseClient.from('despachos').select('criado_em, itens, estado').eq('loja_id', lojaId).order('criado_em',{ascending:false}).limit(200);
     (desp||[]).forEach(d => (d.itens||[]).forEach(it => {
       if ((it.produto_id && it.produto_id===id) || (it.nome && it.nome===p.nome)) {
-        const q = parseInt(it.enviado)||0;
+        const q = spapQ(it.enviado);
         eventos.push({ data:d.criado_em, emoji:'📦', cor:'#7c3aed', titulo:'Reposição (despacho) +'+q, detalhe:d.estado||'', delta:+q });
       }
     }));
   } catch(e){}
   try {
     const { data: perdas } = await supabaseClient.from('perdas').select('criado_em, quantidade, produto_id, estado').eq('loja_id', lojaId).eq('produto_id', id);
-    (perdas||[]).forEach(pd => { const q = parseInt(pd.quantidade)||0; eventos.push({ data:pd.criado_em, emoji:'📉', cor:'#dc2626', titulo:'Perda −'+q, detalhe:pd.estado||'', delta:-q }); });
+    (perdas||[]).forEach(pd => { const q = spapQ(pd.quantidade); eventos.push({ data:pd.criado_em, emoji:'📉', cor:'#dc2626', titulo:'Perda −'+q, detalhe:pd.estado||'', delta:-q }); });
   } catch(e){}
   try {
     const { data: tr } = await supabaseClient.from('transferencias').select('criado_em, itens, de_loja, para_loja, estado').or('de_loja.eq.'+lojaId+',para_loja.eq.'+lojaId).order('criado_em',{ascending:false}).limit(200);
     (tr||[]).forEach(t => (t.itens||[]).forEach(it => {
       if ((it.codigo && p.codigo && it.codigo===p.codigo) || (it.nome && it.nome===p.nome)) {
-        const q = parseInt(it.qtd)||0; const saida = t.de_loja === lojaId;
+        const q = spapQ(it.qtd); const saida = t.de_loja === lojaId;
         eventos.push({ data:t.criado_em, emoji:'🔄', cor:'#d97706', titulo:(saida?'Enviado p/ outra loja −':'Recebido de outra loja +')+q, detalhe:t.estado||'', delta:saida?-q:+q });
       }
     }));
@@ -4573,7 +4638,7 @@ async function montarRastreio(id) {
   const alertas = [];
   if (!ultimaVenda) alertas.push('🕑 Nunca foi vendido.');
   else { const dias = Math.floor((hoje - new Date(ultimaVenda))/86400000); if (dias >= 30) alertas.push('🕑 Sem vender há '+dias+' dias.'); }
-  const stockAtual = parseInt(p.stock)||0;
+  const stockAtual = spapQ(p.stock);
   const maiorSaida = eventos.filter(e=>e.delta<0).reduce((m,e)=>Math.min(m,e.delta),0);
   if (maiorSaida <= -10 || (stockAtual>0 && maiorSaida <= -stockAtual)) alertas.push('⚠️ Queda brusca: saíram '+Math.abs(maiorSaida)+' de uma vez.');
   if (eventos.some(e => e.titulo === 'Preço alterado')) alertas.push('🏷️ O preço já foi alterado (vê no histórico).');
@@ -4586,10 +4651,10 @@ async function montarRastreio(id) {
     for (const b of (bals || [])) {
       const det = Array.isArray(b.detalhe) ? b.detalhe : [];
       const item = det.find(x => x && x.nome === p.nome);
-      if (item && item.contado != null) { baseInv = parseInt(item.contado) || 0; dataInv = b.criado_em; break; }
+      if (item && item.contado != null) { baseInv = spapQ(item.contado); dataInv = b.criado_em; break; }
     }
   } catch(e) {}
-  const stockAtualR = parseInt(p.stock) || 0;
+  const stockAtualR = spapQ(p.stock);
   if (baseInv != null && dataInv) {
     const tInv = new Date(dataInv).getTime();
     let vend = 0, repo = 0, perd = 0, transf = 0;
@@ -4602,7 +4667,7 @@ async function montarRastreio(id) {
       else if (/Enviado p\/ outra/.test(e.titulo)) transf += d;
     });
     const esperado = baseInv - vend + repo - perd - transf;
-    const dif = stockAtualR - esperado;
+    const dif = spapQ(stockAtualR - esperado);
     const corDif = dif === 0 ? '#16a34a' : '#dc2626';
     recBox = `<div style="background:#eef2ff;border:1px solid #c7d2fe;border-radius:12px;padding:14px;margin-bottom:12px;">
       <div style="font-weight:bold;color:#3730a3;font-size:14px;margin-bottom:8px;">🧮 Desde o último inventário (${new Date(dataInv).toLocaleDateString('pt-PT')})</div>
@@ -4633,7 +4698,7 @@ async function montarRastreio(id) {
       else if (/Enviado p\/ outra/.test(e.titulo)) transf += d;
     });
     const esperado = inicial - vend + repo - perd - transf;
-    const dif = stockAtualR - esperado;
+    const dif = spapQ(stockAtualR - esperado);
     const corDif = dif === 0 ? '#16a34a' : '#dc2626';
     recBox = `<div style="background:#eef2ff;border:1px solid #c7d2fe;border-radius:12px;padding:14px;margin-bottom:12px;">
       <div style="font-weight:bold;color:#3730a3;font-size:14px;margin-bottom:8px;">🧮 Desde o cadastro (${dataZero ? new Date(dataZero).toLocaleDateString('pt-PT') : '—'}) · ainda sem inventário</div>
@@ -4892,8 +4957,8 @@ function perdaRenderLista() {
   let totalUnid = 0;
   const linhas = perdaItens.map((it, idx) => {
     const p = todosProdutos.find(x => x.id === it.produto_id);
-    const stock = p ? (parseInt(p.stock)||0) : 0;
-    totalUnid += (parseInt(it.qtd)||0);
+    const stock = p ? (spapQ(p.stock)) : 0;
+    totalUnid += (spapQ(it.qtd));
     const motivoSafe = (it.motivo||'').replace(/"/g, '&quot;');
     return `
       <div style="padding:10px 4px;border-bottom:1px solid #f1f5f9;">
@@ -4945,7 +5010,7 @@ async function registarPerda() {
   } else {
     mostrarNotif('📉 ' + okCount + ' perda(s) enviada(s) para a loja. O stock só baixa quando o balconista confirmar.');
   }
-  if (okCount > 0) registarAtividade('Registou perda', okCount + ' produto(s): ' + perdaItens.map(x => x.nome + ' ×' + (parseInt(x.qtd)||1)).join(', '));
+  if (okCount > 0) registarAtividade('Registou perda', okCount + ' produto(s): ' + perdaItens.map(x => x.nome + ' ×' + (spapQ(x.qtd)||1)).join(', '));
   perdaItens = [];
   perdaRenderLista();
   carregarPerdasMonitor();
@@ -4967,7 +5032,7 @@ async function carregarPerdasMonitor() {
     window._mPerdaLotes[gi] = k;
     const items = grupos[k];
     const dt = new Date(items[0].criado_em).toLocaleString('pt-PT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
-    const tot = items.reduce((s,p)=>s+(parseInt(p.quantidade)||0),0);
+    const tot = items.reduce((s,p)=>s+(spapQ(p.quantidade)),0);
     const pend = items.filter(p=>(p.estado||'confirmado')==='pendente').length;
     const resumo = pend>0 ? ('⏳ '+pend+' a aguardar') : '✅ tratada';
     const cor = pend>0 ? '#92400e' : '#166534';
@@ -5146,7 +5211,7 @@ function lucroVendedor(codigo) {
   function lucroDe(vendas) {
     let lucro = 0;
     vendas.forEach(v => (v.venda_itens||[]).forEach(it => {
-      const prod = todosProdutos.find(p => p.nome === it.produto_nome);
+      const prod = _prodNome(it.produto_nome);
       const custo = prod ? (parseFloat(prod.preco_compra)||0) : 0;
       lucro += (parseFloat(it.preco_unitario) - custo) * it.qtd;
     }));
@@ -5660,6 +5725,7 @@ function renderInventario() {
   const div = document.getElementById('lista-inventario');
   const btn = document.getElementById('btn-guardar-inventario');
   document.getElementById('inventario-resultado').style.display = 'none';
+  _invDecisao = null;
 
   if (todosProdutos.length === 0) {
     div.innerHTML = '<div class="estado-vazio"><div class="estado-vazio-icon">📦</div>Nenhum produto para inventariar.</div>';
@@ -5670,7 +5736,7 @@ function renderInventario() {
   // Resumo teórico do stock actual (antes de contar)
   let custoTotal = 0, vendaTotal = 0, semCusto = 0;
   todosProdutos.forEach(p => {
-    const st = parseInt(p.stock) || 0;
+    const st = spapQ(p.stock);
     const pc = parseFloat(p.preco_compra) || 0;
     const pv = parseFloat(p.preco) || 0;
     custoTotal += st * pc;
@@ -5702,7 +5768,7 @@ function renderInventario() {
     </div>
     ${semCusto > 0 ? `<div id="inv-aviso-2" style="position:relative;background:#fef2f2;border:1px solid #fca5a5;border-radius:8px;padding:10px 34px 10px 10px;margin-bottom:12px;font-size:12px;color:#b91c1c;">⚠️ ${semCusto} produto(s) sem preço de compra definido. Edita-os para o lucro ser exacto.<span onclick="document.getElementById('inv-aviso-2').style.display='none'" style="position:absolute;top:8px;right:10px;cursor:pointer;font-size:15px;font-weight:bold;">✕</span></div>` : ''}
     <div id="inv-aviso-1" style="position:relative;background:#f0fdf4;border:1px solid #86efac;border-radius:10px;padding:12px 34px 12px 12px;margin-bottom:14px;font-size:12.5px;color:#166534;">
-      📌 Conta as unidades físicas de cada produto e escreve o número na coluna "Contei". O sistema calcula perdas/quebras automaticamente. Deixa em branco os que não contaste.
+      📌 Conta as unidades físicas de cada produto e escreve o número na coluna "Contei". O sistema calcula perdas/quebras automaticamente. Antes de guardar, o sistema mostra os que ficaram em branco e pergunta se não existem (ficam a 0) ou se ainda não os contaste.
       <span onclick="document.getElementById('inv-aviso-1').style.display='none'" style="position:absolute;top:8px;right:10px;cursor:pointer;font-size:16px;color:#166534;font-weight:bold;">✕</span>
     </div>
     <label style="display:flex;align-items:flex-start;gap:9px;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:11px 12px;margin-bottom:14px;cursor:pointer;">
@@ -5722,7 +5788,7 @@ function renderInventario() {
     </div>
     <div id="inv-lista-linhas">` +
     todosProdutos.map(p => {
-      const st = parseInt(p.stock) || 0;
+      const st = spapQ(p.stock);
       const pc = parseFloat(p.preco_compra) || 0;
       return `
       <div style="display:grid;grid-template-columns:1fr 62px 62px;align-items:center;padding:10px 12px;border-bottom:1px solid #f1f5f9;gap:6px;">
@@ -5868,9 +5934,43 @@ function abrirScannerInventario() {
 function fecharScannerInventario() { scannerFechar(); }
 
 
+// Lê a contagem. Regras:
+//  • produto contado → fica com o que se contou;
+//  • em branco e com stock NEGATIVO no sistema → fica a 0 (não existem unidades negativas na loja);
+//  • em branco e com stock no sistema → «por encontrar»: o dono decide (0 ou não mexer) antes de guardar.
+let _invDecisao = null;   // null = por decidir | 'zero' = não existem, ficam a 0 | 'manter' = ainda não contei
+function _invLer() {
+  const cx = document.getElementById('inv-contagem-completa');
+  const zero = !!(cx && cx.checked) || _invDecisao === 'zero';
+  const r = { zero, linhas: [], porEncontrar: [], negativos: 0, contados: 0, custoSistema: 0, vendaSistema: 0, custoContado: 0, vendaContado: 0, falta: 0, sobra: 0 };
+  for (const p of todosProdutos) {
+    const st = spapQ(p.stock), base = Math.max(0, st), pc = parseFloat(p.preco_compra) || 0, pv = parseFloat(p.preco) || 0;
+    r.custoSistema += base * pc; r.vendaSistema += base * pv;
+    // Em modo equipa o "contado" é a SOMA de todos; senão, é a caixa deste aparelho.
+    let contado = null;
+    if (modoEquipaAtivo && window._totaisEquipa && (p.id in window._totaisEquipa)) contado = window._totaisEquipa[p.id];
+    else { const input = document.getElementById('inv-' + p.id); if (input && input.value !== '') contado = Math.max(0, spapQ(input.value)); }
+    if (contado !== null) r.contados++;
+    else if (st < 0) { contado = 0; r.negativos++; }
+    else if (zero) contado = 0;
+    else {
+      if (st > 0) r.porEncontrar.push({ nome: p.nome, st });
+      r.custoContado += base * pc; r.vendaContado += base * pv;
+      continue;
+    }
+    // a diferença em dinheiro conta a partir de 0: um negativo no sistema não é perda nem sobra de mercadoria
+    const dif = spapQ(contado - base);
+    r.custoContado += contado * pc; r.vendaContado += contado * pv;
+    if (dif < 0) r.falta += -dif * pc; else r.sobra += dif * pc;
+    r.linhas.push({ p, nome: p.nome, sistema: st, contado, dif, pv, pc });
+  }
+  return r;
+}
+function invDecidir(d) { _invDecisao = d; return verificarInventario(); }
+
 async function verificarInventario() {
   // Em equipa, garante o total mais fresco de todos antes de comparar
-  if (modoEquipaAtivo) await carregarContagensEquipa();
+  if (modoEquipaAtivo && !(await carregarContagensEquipa())) { mostrarNotif('❌ Não consegui ler as contagens da equipa. Verifica a internet e tenta de novo.', true); return; }
   // Antes de verificar, busca sobras de caixa não usadas para mostrar
   let sobraPendente = 0;
   try {
@@ -5880,46 +5980,9 @@ async function verificarInventario() {
   } catch(e) {}
   window._sobraPendenteInv = sobraPendente;
 
-  const _completa = !!(document.getElementById('inv-contagem-completa') && document.getElementById('inv-contagem-completa').checked);
-  const difs = [];
-  let custoSistema = 0, vendaSistema = 0;
-  let custoContado = 0, vendaContado = 0;
-  let custoDifFalta = 0;   // valor a CUSTO do que falta
-  let contados = 0;
-
-  for (const p of todosProdutos) {
-    const st = parseInt(p.stock) || 0;
-    const pc = parseFloat(p.preco_compra) || 0;
-    const pv = parseFloat(p.preco) || 0;
-    custoSistema += st * pc;
-    vendaSistema += st * pv;
-
-    // Em modo equipa o "contado" é a SOMA de todos; senão, é a caixa deste aparelho.
-    let contado = null;
-    if (modoEquipaAtivo && window._totaisEquipa && (p.id in window._totaisEquipa)) {
-      contado = window._totaisEquipa[p.id];
-    } else {
-      const input = document.getElementById('inv-' + p.id);
-      if (input && input.value !== '') contado = parseInt(input.value) || 0;
-    }
-    if (contado === null) {
-      // Contagem completa: o que ficou em branco está ESGOTADO (fica a 0).
-      if (_completa) {
-        contado = 0;
-      } else {
-        // Contagem parcial: não contado => assume o valor do sistema.
-        custoContado += st * pc;
-        vendaContado += st * pv;
-        continue;
-      }
-    }
-    contados++;
-    custoContado += contado * pc;
-    vendaContado += contado * pv;
-    const dif = contado - st;
-    if (dif < 0) custoDifFalta += Math.abs(dif) * pc;
-    if (dif !== 0) difs.push({ nome: p.nome, sistema: st, contado, dif, pv, pc });
-  }
+  const _r = _invLer(), _completa = _r.zero, contados = _r.contados;
+  const vendaSistema = _r.vendaSistema, vendaContado = _r.vendaContado, custoDifFalta = _r.falta;
+  const difs = _r.linhas.filter(l => l.sistema !== l.contado);
 
   const div = document.getElementById('inv-verificacao-resultado');
   div.style.display = 'block';
@@ -5955,19 +6018,35 @@ async function verificarInventario() {
     html += '<div style="font-weight:bold;font-size:13px;color:#334155;margin-bottom:8px;">' + difs.length + ' produto(s) com diferença:</div>';
     difs.sort((a,b) => Math.abs(b.dif) - Math.abs(a.dif));  // maiores erros primeiro
     difs.forEach(d => {
-      const cor = d.dif < 0 ? '#dc2626' : '#f59e0b';
+      const cor = d.dif < 0 ? '#dc2626' : (d.dif > 0 ? '#f59e0b' : '#0891b2');
       const valor = Math.abs(d.dif) * (d.pc || 0);
-      const txt = (d.dif < 0 ? 'faltam ' + Math.abs(d.dif) : 'sobram ' + d.dif) + (valor > 0 ? '<br><span style="font-size:11px;">' + money(valor) + '</span>' : '');
+      const txt = d.dif === 0 ? 'negativo<br>passa a 0' : (d.dif < 0 ? 'faltam ' + Math.abs(d.dif) : 'sobram ' + d.dif) + (valor > 0 ? '<br><span style="font-size:11px;">' + money(valor) + '</span>' : '');
       html += '<div style="display:flex;justify-content:space-between;align-items:center;background:' + cor + '11;border:1px solid ' + cor + '55;border-radius:8px;padding:10px 12px;margin-bottom:6px;font-size:13px;">'
         + '<div><b>' + d.nome + '</b><br><span style="font-size:11px;color:#64748b;">Sistema: ' + d.sistema + ' · Contei: ' + d.contado + '</span></div>'
         + '<span style="font-weight:bold;color:' + cor + ';text-align:right;">' + txt + '</span></div>';
     });
   }
+  // Produtos que o sistema diz que existem mas ninguém contou: o dono tem de decidir (antes ficavam com o número antigo, sem aviso)
+  const _pe = _r.porEncontrar;
+  if (_pe.length) {
+    const _btn = 'display:block;width:100%;padding:13px;border-radius:10px;font-size:14px;font-weight:bold;cursor:pointer;margin-top:8px;';
+    html += '<div id="inv-por-encontrar" style="background:#fff7ed;border:2px solid #fb923c;border-radius:12px;padding:14px;margin-top:12px;font-size:13px;color:#7c2d12;">'
+      + '<div style="font-weight:bold;font-size:14px;margin-bottom:6px;">❓ ' + _pe.length + ' produto(s) no sistema que não contaste</div>'
+      + '<div style="max-height:190px;overflow:auto;background:#fff;border-radius:8px;padding:6px 10px;margin-bottom:8px;">'
+      + _pe.slice(0, 200).map(x => '<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid #f1f5f9;"><span>' + _escNota(x.nome) + '</span><b>' + x.st + '</b></div>').join('')
+      + (_pe.length > 200 ? '<div style="padding:6px 0;">… e mais ' + (_pe.length - 200) + '</div>' : '') + '</div>'
+      + (_invDecisao === 'manter' ? '<b>Escolheste: ainda não contei.</b> Estes ficam como estão.' : 'Procuraste e não estão na loja? Então não podem voltar ao sistema.')
+      + '<button type="button" onclick="invDecidir(\'zero\')" style="' + _btn + 'background:#dc2626;color:#fff;border:none;">Não existem na loja: pôr a 0</button>'
+      + (_invDecisao === 'manter' ? '' : '<button type="button" onclick="invDecidir(\'manter\')" style="' + _btn + 'background:#fff;color:#7c2d12;border:1.5px solid #fdba74;">Ainda não os contei: não mexer</button>')
+      + '</div>';
+  } else if (_invDecisao === 'zero') {
+    html += '<div style="text-align:center;margin-top:10px;font-size:13px;color:#7c2d12;">Os produtos não encontrados ficam a <b>0</b>. <a href="#" onclick="event.preventDefault();var c=document.getElementById(\'inv-contagem-completa\');if(c)c.checked=false;invDecidir(null)">Mudar</a></div>';
+  }
   html += '<div style="font-size:12px;color:#64748b;margin-top:10px;text-align:center;">Confere no físico. Se estiver correto, clica em "Confirmar e Guardar".</div>';
   html += '</div>';
 
   div.innerHTML = html;
-  document.getElementById('btn-guardar-inventario').style.display = 'block';
+  document.getElementById('btn-guardar-inventario').style.display = (_pe.length && _invDecisao !== 'manter') ? 'none' : 'block';
 }
 
 // ===== RASTREIO DO GERENTE — o dono vê tudo o que foi feito na loja =====
@@ -6077,57 +6156,38 @@ async function verHistoricoInventarios() {
   } catch(e) { const div = document.getElementById('hist-inv-lista'); if (div) div.innerHTML = '<div style="color:#94a3b8;">Erro: ' + (e.message||e) + '</div>'; }
 }
 
+let _aGuardarInv = false;
 async function guardarInventario() {
-  // Em equipa, garante o total mais fresco de todos antes de gravar
-  if (modoEquipaAtivo) await carregarContagensEquipa();
+  if (_aGuardarInv) return;
+  _aGuardarInv = true;
   const btn = document.getElementById('btn-guardar-inventario');
   btn.disabled = true; btn.textContent = 'A guardar...';
+  try { await _guardarInventarioReal(); }
+  catch (e) { mostrarNotif('❌ O inventário não ficou guardado: ' + (e.message || e), true); }
+  finally { _aGuardarInv = false; btn.disabled = false; btn.textContent = '✅ Guardar Inventário'; }
+}
+async function _guardarInventarioReal() {
+  // Em equipa, garante o total mais fresco de todos antes de gravar
+  if (modoEquipaAtivo && !(await carregarContagensEquipa())) { mostrarNotif('❌ Não consegui ler as contagens da equipa. Nada foi gravado; tenta de novo.', true); return; }
+  const _r = _invLer(), _completa = _r.zero;
+  if (!_r.contados || (_r.porEncontrar.length && _invDecisao !== 'manter')) { await verificarInventario(); return; }
 
-  const _completa = !!(document.getElementById('inv-contagem-completa') && document.getElementById('inv-contagem-completa').checked);
-  const detalhe = [];
-  let itensContados = 0, itensDif = 0;
-  let perdaQuebra = 0;        // valor a custo das unidades em falta
-  let sobraValor = 0;         // valor a custo das unidades a mais
-  let custoEsperado = 0, vendaEsperada = 0;
+  // Grava e confirma no servidor. O que falhar é dito ao dono (antes o erro era ignorado e o número antigo voltava)
+  const _falhou = new Set(await spapGravarContagem(_r.linhas.map(l => ({ id: l.p.id, stock: l.contado }))));
+  const _gravadas = _r.linhas.filter(l => !_falhou.has(l.p.id));
+  if (!_gravadas.length) throw new Error('sem ligação ao servidor. As contagens continuam no ecrã; tenta de novo.');
+  _gravadas.forEach(l => { l.p.stock = l.contado; const n = todosProdutos.find(x => x.id === l.p.id); if (n) n.stock = l.contado; });
 
-  for (const p of todosProdutos) {
-    const st = parseInt(p.stock) || 0;
-    const pc = parseFloat(p.preco_compra) || 0;
-    const pv = parseFloat(p.preco) || 0;
-    custoEsperado += st * pc;
-    vendaEsperada += st * pv;
-
-    // Em modo equipa o "contado" é a SOMA de todos; senão, é a caixa deste aparelho.
-    let contado = null;
-    if (modoEquipaAtivo && window._totaisEquipa && (p.id in window._totaisEquipa)) {
-      contado = window._totaisEquipa[p.id];
-    } else {
-      const input = document.getElementById('inv-' + p.id);
-      if (input && input.value !== '') contado = parseInt(input.value) || 0;
-    }
-    // Contagem completa: o que ficou em branco está ESGOTADO (fica a 0).
-    if (contado === null) {
-      if (_completa) contado = 0;
-      else continue;
-    }
-    itensContados++;
-    const dif = contado - st;
-
-    await supabaseClient.from('produtos').update({ stock: contado }).eq('id', p.id);
-    p.stock = contado;
-
-    if (dif !== 0) {
-      itensDif++;
-      if (dif < 0) perdaQuebra += Math.abs(dif) * pc;
-      else sobraValor += dif * pc;
-      detalhe.push({ nome: p.nome, sistema: st, contado, diferenca: dif, valor_custo: pc });
-    }
-  }
+  const detalhe = _gravadas.filter(l => l.sistema !== l.contado).map(l => ({ nome: l.nome, sistema: l.sistema, contado: l.contado, diferenca: l.dif, valor_custo: l.pc }));
+  const itensContados = _gravadas.length, itensDif = detalhe.length;
+  const perdaQuebra = _gravadas.reduce((t, l) => t + (l.dif < 0 ? -l.dif * l.pc : 0), 0);   // valor a custo das unidades em falta
+  const sobraValor = _gravadas.reduce((t, l) => t + (l.dif > 0 ? l.dif * l.pc : 0), 0);     // valor a custo das unidades a mais
+  const custoEsperado = _r.custoSistema, vendaEsperada = _r.vendaSistema;
 
   const lucroPot = vendaEsperada - custoEsperado;
 
   // Grava o balanço no histórico
-  await supabaseClient.from('balancos').insert({
+  const { error: _eBal } = await supabaseClient.from('balancos').insert({
     loja_id: lojaId,
     feito_por: nomeLoja,
     valor_custo_esperado: custoEsperado,
@@ -6139,21 +6199,18 @@ async function guardarInventario() {
     detalhe: detalhe
   });
 
+  if (_eBal) mostrarNotif('⚠️ O stock ficou certo, mas o registo no histórico falhou: ' + _eBal.message, true);
   const _perdaLiq = perdaQuebra - sobraValor;
   registarAtividade('Fez inventário' + (_completa ? ' (completo)' : ''), itensContados + ' contados, ' + itensDif + ' com diferença · perda ' + money(_perdaLiq > 0 ? _perdaLiq : 0));
 
-  btn.disabled = false; btn.textContent = '✅ Guardar Inventário';
-
+  // Tudo gravado: a lista passa a mostrar já o stock novo. Se algum falhou, as contagens ficam para tentar de novo.
+  if (!_falhou.size) renderInventario();
   const res = document.getElementById('inventario-resultado');
   res.style.display = 'block';
 
-  if (itensContados === 0) {
-    res.innerHTML = '<div style="background:#fef2f2;border:1px solid #fca5a5;border-radius:10px;padding:16px;text-align:center;color:#b91c1c;">Não contaste nenhum produto. Escreve as quantidades na coluna "Contei".</div>';
-    return;
-  }
-
   const perdaLiquida = perdaQuebra - sobraValor;
-  res.innerHTML = `
+  const _htmlFalhou = _falhou.size ? '<div style="background:#fef2f2;border:2px solid #dc2626;border-radius:12px;padding:14px;margin-bottom:12px;color:#b91c1c;font-size:13px;"><b>⚠️ ' + _falhou.size + ' produto(s) NÃO ficaram gravados:</b><br>' + _r.linhas.filter(l => _falhou.has(l.p.id)).slice(0, 30).map(l => _escNota(l.nome)).join(', ') + '<br>Verifica a internet e carrega outra vez em Guardar.</div>' : '';
+  res.innerHTML = _htmlFalhou + `
     <div style="background:white;border:2px solid #7c3aed;border-radius:12px;padding:16px;margin-bottom:12px;">
       <div style="font-weight:bold;color:#7c3aed;font-size:15px;margin-bottom:12px;">📊 Resultado do Balanço</div>
       <div style="display:flex;justify-content:space-between;padding:6px 0;font-size:13px;">
@@ -6180,14 +6237,14 @@ async function guardarInventario() {
           <div style="font-weight:bold;font-size:13px;">${r.nome}</div>
           <div style="font-size:12px;color:#64748b;">Sistema: ${r.sistema} → Contado: ${r.contado}</div>
           <div style="font-weight:bold;font-size:12px;color:${r.diferenca>0?'#16a34a':'#dc2626'};">
-            ${r.diferenca>0 ? '➕ Sobra '+r.diferenca+' un. ('+money(r.diferenca*r.valor_custo)+')' : '➖ Falta '+Math.abs(r.diferenca)+' un. ('+money(Math.abs(r.diferenca)*r.valor_custo)+' de quebra)'}
+            ${r.diferenca===0 ? '✔ Negativo acertado para 0' : r.diferenca>0 ? '➕ Sobra '+r.diferenca+' un. ('+money(r.diferenca*r.valor_custo)+')' : '➖ Falta '+Math.abs(r.diferenca)+' un. ('+money(Math.abs(r.diferenca)*r.valor_custo)+' de quebra)'}
           </div>
         </div>`).join('')}
     ` : ''}
   `;
 
   // Se o inventário foi feito em equipa, fecha a sessão (ficou guardado) e desliga o modo neste aparelho.
-  if (modoEquipaAtivo && sessaoInventarioId) {
+  if (modoEquipaAtivo && sessaoInventarioId && !_falhou.size) {
     try {
       await supabaseClient.from('inventario_sessao')
         .update({ estado: 'fechada', fechado_em: new Date().toISOString() })
@@ -6335,6 +6392,7 @@ function mudarAba(aba, el) {
   document.querySelectorAll('.bn-item').forEach(b => b.classList.toggle('ativo', b.dataset.aba === aba));
   try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch(e) { window.scrollTo(0, 0); }
   if (aba === 'home' && window._ultVendasGraf) setTimeout(() => renderGraficoLinha(window._ultVendasGraf), 30);
+  if (aba === 'vendas' && _vendasPorPintar) _pintarHistorico();
   if (aba === 'gestao' && window.animarEntradaLoja) animarEntradaLoja();
 }
 function irAba(aba) {
@@ -6566,7 +6624,7 @@ async function verificarAppAuto() {
   } catch (e) {}
 }
 // ===== AUTO-ATUALIZACAO (deteta nova versao no deploy) =====
-const MONITOR_VERSAO = '2.9.309';
+const MONITOR_VERSAO = '2.9.311';
 async function verificarAtualizacaoMonitor() {
   try {
     const res = await fetch('version.json?nocache=' + Date.now(), { cache: 'no-store' });
@@ -7284,7 +7342,7 @@ function dupVerificarCampo(inputId, caixaId, ja) {
 }
 function _dupCartao(ex) {
   const p = (todosProdutos || []).find(x => String(x.id) === String(ex.id)) || ex;
-  const st = parseInt(p.stock) || 0;
+  const st = spapQ(p.stock);
   const img = p.imagem ? '<img src="' + _escNota(p.imagem) + '" alt="" onerror="this.remove()">' : '📦';
   return '<div class="dup-prod"><div class="dup-ph">' + img + '</div><div class="dup-in"><b>' + _escNota(p.nome || '(sem nome)') + '</b>'
     + '<small>MT ' + (parseFloat(p.preco) || 0).toFixed(2) + ' · stock ' + st + (p.categoria ? ' · ' + _escNota(p.categoria) : '') + '</small>'
@@ -7366,9 +7424,9 @@ function calcularVisaoGeral(inicio, fim) {
     const m = v.metodo || 'Outro';
     porMetodo[m] = (porMetodo[m] || 0) + val;
     (v.venda_itens || []).forEach(it => {
-      const prod = todosProdutos.find(p => p.nome === it.produto_nome);
+      const prod = _prodNome(it.produto_nome);
       const custo = prod ? (parseFloat(prod.preco_compra) || 0) : 0;
-      const q = parseInt(it.qtd) || 0;
+      const q = spapQ(it.qtd);
       lucro += (parseFloat(it.preco_unitario) - custo) * q;
       if (q > 0) itensVendidos += q;
     });
@@ -7380,7 +7438,7 @@ function calcularVisaoGeral(inicio, fim) {
     if (dt >= inicio && dt <= fim) {
       const prod = todosProdutos.find(x => x.id === pd.produto_id);
       const custo = prod ? (parseFloat(prod.preco_compra) || 0) : 0;
-      perdas += (parseInt(pd.quantidade) || 0) * custo;
+      perdas += (spapQ(pd.quantidade)) * custo;
     }
   });
   return {
@@ -7570,9 +7628,9 @@ function abrirDiagnosticoStock() {
   }).filter(g => g.lista.length > 1);
 
   // 2) Stock negativo (vendido a mais do que havia)
-  const negativos = prods.filter(p => (parseInt(p.stock)||0) < 0)
-    .sort((a,b) => (parseInt(a.stock)||0) - (parseInt(b.stock)||0));
-  const valorNeg = negativos.reduce((s,p) => s + Math.abs(parseInt(p.stock)||0) * (parseFloat(p.preco)||0), 0);
+  const negativos = prods.filter(p => (spapQ(p.stock)) < 0)
+    .sort((a,b) => (spapQ(a.stock)) - (spapQ(b.stock)));
+  const valorNeg = negativos.reduce((s,p) => s + Math.abs(spapQ(p.stock)) * (parseFloat(p.preco)||0), 0);
   const fmt = n => 'MT ' + (parseFloat(n)||0).toLocaleString('pt-PT', {minimumFractionDigits:2, maximumFractionDigits:2});
 
   let htmlRep;
@@ -7582,7 +7640,7 @@ function abrirDiagnosticoStock() {
     htmlRep = repetidos.map(g => `
       <div style="border:1px solid #fecaca;background:#fef2f2;border-radius:10px;padding:10px 12px;margin-bottom:8px;">
         <div style="font-size:12px;color:#991b1b;font-weight:bold;margin-bottom:4px;">Código repetido: <span style="font-family:monospace;">${esc(g.cod)}</span></div>
-        ${g.lista.map(p => `<div style="font-size:13px;color:#1a202c;">• ${esc(p.nome)} <span style="color:#94a3b8;font-size:11px;">(stock ${parseInt(p.stock)||0})</span></div>`).join('')}
+        ${g.lista.map(p => `<div style="font-size:13px;color:#1a202c;">• ${esc(p.nome)} <span style="color:#94a3b8;font-size:11px;">(stock ${spapQ(p.stock)})</span></div>`).join('')}
       </div>`).join('');
   }
 
@@ -7591,7 +7649,7 @@ function abrirDiagnosticoStock() {
     htmlNeg = '<div style="color:#16a34a;font-size:13px;padding:8px 0;">✅ Nenhum produto com stock negativo.</div>';
   } else {
     htmlNeg = negativos.map(p => {
-      const q = parseInt(p.stock)||0;
+      const q = spapQ(p.stock);
       const valor = Math.abs(q) * (parseFloat(p.preco)||0);
       return `
       <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #f1f5f9;padding:9px 2px;">
@@ -7762,13 +7820,14 @@ async function guardarContagemEquipa(produtoId, produtoNome, qtd) {
     } else {
       // Grava/atualiza SÓ a minha linha (chave: sessao + produto + o meu aparelho).
       // Assim a contagem de outra pessoa no mesmo produto NÃO é apagada — soma-se.
-      await supabaseClient.from('inventario_contagem').upsert({
+      const { error } = await supabaseClient.from('inventario_contagem').upsert({
         sessao_id: sessaoInventarioId, loja_id: lojaId,
         produto_id: produtoId, produto_nome: produtoNome,
         quantidade_contada: parseInt(qtd)||0,
         contado_por: meuNomeContador(), contador_id: meuContadorId(),
         atualizado_em: new Date().toISOString()
       }, { onConflict: 'sessao_id,produto_id,contador_id' });
+      if (error) throw error;
     }
     carregarContagensEquipa();   // atualiza já o total somado da equipa
   } catch(e) { mostrarNotif('❌ Não guardou a contagem: ' + (e.message||e), true); }
@@ -7776,11 +7835,15 @@ async function guardarContagemEquipa(produtoId, produtoNome, qtd) {
 
 // Lê as contagens de TODOS e preenche os campos que ainda não foram preenchidos aqui
 async function carregarContagensEquipa() {
-  if (!modoEquipaAtivo || !sessaoInventarioId) return;
+  if (!modoEquipaAtivo || !sessaoInventarioId) return false;
   try {
-    const { data } = await supabaseClient.from('inventario_contagem')
-      .select('*').eq('sessao_id', sessaoInventarioId);
-    if (!data) return;
+    const data = [];   // página a página: o servidor só devolve 1000 linhas por pedido
+    for (let de = 0; ; de += 1000) {
+      const { data: d, error } = await supabaseClient.from('inventario_contagem')
+        .select('*').eq('sessao_id', sessaoInventarioId).order('id').range(de, de + 999);
+      if (error || !d) return false;
+      data.push(...d); if (d.length < 1000) break;
+    }
     const meuId = meuContadorId();
     const totais = {};   // produto_id -> SOMA de todas as pessoas
     const meus = {};     // produto_id -> a MINHA contagem
@@ -7819,7 +7882,8 @@ async function carregarContagensEquipa() {
         + (quem.length ? '<br>👥 A contar: ' + quem.join(', ') : '')
         + '<br><span style="font-size:11px;color:#64748b;">Cada um escreve o que vê — os números somam-se sozinhos a cada 4 segundos.</span>';
     }
-  } catch(e) {}
+    return true;
+  } catch(e) { return false; }
 }
 
 </script>

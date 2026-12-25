@@ -230,6 +230,9 @@ function spapEhErroDeRede(msg) { return (typeof navigator !== 'undefined' && nav
 // directamente no produto. Assim o stock baixa SEMPRE, mesmo que um SQL antigo/novo esteja diferente.
 // Devolve { error } só quando não há internet (para tentar de novo mais tarde).
 function _spapErroRede(e) { var m = String((e && (e.message || e.details || e)) || ''); return (typeof navigator !== 'undefined' && navigator.onLine === false) || /Failed to fetch|NetworkError|Load failed|network|timeout|AbortError|ERR_INTERNET|ECONN/i.test(m); }
+// Quantidade/stock como número certo, com até 3 casas (2,75 kg fica 2.75 — o parseInt cortava para 2)
+function spapQ(x) { var n = parseFloat(x); return isFinite(n) ? Math.round(n * 1000) / 1000 : 0; }
+window.spapQ = spapQ;
 async function spapMexerStock(produtoId, qtd, repor) {
   var q = Number(qtd); if (!produtoId || !isFinite(q) || q === 0) return { error: null };
   var fn = repor ? 'repor_stock' : 'baixar_stock', r;
@@ -253,6 +256,28 @@ async function spapMexerStock(produtoId, qtd, repor) {
   return { error: null, via: 'directo' };
 }
 window.spapMexerStock = spapMexerStock;
+// Inventário: grava o stock contado. lista = [{id, stock}]. Devolve a lista dos ids que NÃO ficaram gravados
+// (confirma com o servidor, produto a produto: um inventário nunca falha em silêncio).
+async function spapGravarContagem(lista) {
+  var grupos = new Map(), falhou = [], pedidos = [];
+  lista.forEach(function (x) { if (!grupos.has(x.stock)) grupos.set(x.stock, []); grupos.get(x.stock).push(x.id); });
+  grupos.forEach(function (ids, stock) { for (var i = 0; i < ids.length; i += 100) pedidos.push({ stock: stock, ids: ids.slice(i, i + 100) }); });
+  async function trabalhar() {
+    while (pedidos.length) {
+      var p = pedidos.shift(), faltam = p.ids;
+      for (var t = 0; t < 2 && faltam.length; t++) {
+        try {
+          var r = await supabaseClient.from('produtos').update({ stock: p.stock }).in('id', faltam).select('id');
+          if (!r.error && r.data) { var ok = new Set(r.data.map(function (d) { return d.id; })); faltam = faltam.filter(function (id) { return !ok.has(id); }); }
+        } catch (e) {}
+      }
+      falhou = falhou.concat(faltam);
+    }
+  }
+  await Promise.all([trabalhar(), trabalhar(), trabalhar(), trabalhar()]);
+  return falhou;
+}
+window.spapGravarContagem = spapGravarContagem;
 
 // ===== Gravar no aparelho SEM falhar (vendas por enviar nunca se perdem por falta de espaço) =====
 // Se a memória (localStorage) estiver cheia, liberta espaço por ordem (caches que se recuperam da internet) e tenta de novo.

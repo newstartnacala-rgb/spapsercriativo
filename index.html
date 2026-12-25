@@ -357,23 +357,23 @@ if (!Element.prototype.matches) { Element.prototype.matches = Element.prototype.
 /* Carrinho 3D (imagem) no lugar do emoji 🛒 — do MESMO tamanho do emoji (1,2 em), igual em Windows, Android, iPhone e tablets */
 .spap-carro{display:inline-block;width:1.2em;height:1.2em;object-fit:contain;vertical-align:-.2em;margin:0;pointer-events:none;user-select:none;-webkit-user-drag:none}
 </style>
-<script src="app-android.js?v=2.9.309" defer></script>
+<script src="app-android.js?v=2.9.311" defer></script>
 <style>/* a interface antiga nunca aparece: o ecrã antigo fica invisível até o novo abrir (sem piscar) */ body:not(.modo2) #tela-pdv { visibility:hidden !important; }</style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Sora:wght@700;800&display=swap" rel="stylesheet">
-<script src="spap-leve.js?v=2"></script>
-<script src="spap-natal.js?v=4"></script>
+<script src="spap-leve.js?v=3"></script>
+<script src="spap-natal.js?v=5"></script>
 </head>
 <body>
 <script>
 /* Modo leve: só se for pedido (localStorage spap_leve = '1'). Por defeito a interface dourada fica exactamente como foi desenhada. */
-(function(){ try { if (localStorage.getItem('spap_leve') === '1') document.body.classList.add('spap-leve'); } catch (e) {} })();
+/* o modo leve (à mão ou automático) põe a classe «spap-leve» no <html> — ver spap-leve.js */
 </script>
 <style>
-body.spap-leve *, body.spap-leve *::before, body.spap-leve *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-body.spap-leve.modo2.gv:not(.m2-escuro):not(.gd), body.spap-leve.modo2.gv.gd.gd-marfim { --gv-p: rgba(255,255,255,.84) !important; --gv-p2: rgba(255,255,255,.88) !important; }
-body.spap-leve.modo2.gv.m2-escuro, body.spap-leve.modo2.gv.gd:not(.gd-marfim) { --gv-p: rgba(20,20,24,.88) !important; --gv-p2: rgba(30,30,36,.9) !important; }
-body.spap-leve #m2-grid .m2-card { animation: none !important; transition: none !important; }
+html.spap-leve body *, html.spap-leve body *::before, html.spap-leve body *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html.spap-leve body.modo2.gv:not(.m2-escuro):not(.gd), html.spap-leve body.modo2.gv.gd.gd-marfim { --gv-p: rgba(255,255,255,.84) !important; --gv-p2: rgba(255,255,255,.88) !important; }
+html.spap-leve body.modo2.gv.m2-escuro, html.spap-leve body.modo2.gv.gd:not(.gd-marfim) { --gv-p: rgba(20,20,24,.88) !important; --gv-p2: rgba(30,30,36,.9) !important; }
+html.spap-leve body #m2-grid .m2-card { animation: none !important; transition: none !important; }
 </style>
 
 <style>
@@ -444,7 +444,8 @@ body.spap-leve #m2-grid .m2-card { animation: none !important; transition: none 
 /* Ecrã de abertura: barra de progresso com passos; no máximo 6 segundos.
    fecharTelaCarregando() termina a barra, o carrinho parte e o ecrã desaparece. */
 (function () {
-  var t0 = Date.now(), MAX = 6000, MIN = 2000, fechado = false;
+  var t0 = Date.now(), MAX = 6000, MIN = 1200, fechado = false;
+  try { var _lv = localStorage.getItem('spap_leve'), _dm = navigator.deviceMemory; if (_lv === '1' || (_lv !== '0' && (localStorage.getItem('spap_leve_auto') === '1' || (_dm && _dm <= 4)))) MIN = 500; } catch (e) {}   // modo leve: sem espera obrigatória
   var passos = [[0, 'A ligar à loja…'], [22, 'A carregar produtos…'], [48, 'A preparar o carrinho…'], [74, 'A abrir a Loja…']];
   var prog = document.getElementById('tc-prog'), pct = document.getElementById('tc-pct'), msg = document.getElementById('tc-msg');
   function pintar(v, texto) {
@@ -1390,7 +1391,7 @@ body.spap-leve #m2-grid .m2-card { animation: none !important; transition: none 
   window.addEventListener('orientationchange', () => setTimeout(fixarAlturaReal, 300));
 </script>
 <script src="spap-erros.js?v=2"></script>
-<script src="supabase-config.js?v=7"></script>
+<script src="supabase-config.js?v=9"></script>
 <script src="spap-fotos.js?v=1"></script>
 <script src="spap-video.js?v=3"></script>
 <script src="spap-atualizando.js?v=2"></script>
@@ -1970,7 +1971,7 @@ body.spap-leve #m2-grid .m2-card { animation: none !important; transition: none 
     _aAtualizarProd = true; _ultProdAtual = Date.now();
     try {
       // vendas ainda por enviar: o servidor ainda não as descontou, por isso descontamos aqui (o balconista vê o stock certo)
-      const _pend = () => { const ps = {}; (filaVendas || []).forEach(v => { if (v && !v.sincStock) (v.baixas || []).forEach(b => { if (!b.feito) ps[b.produto_id] = (ps[b.produto_id] || 0) + (Number(b.qtd) || 0); }); }); return ps; };
+      const _pend = () => { const ps = {}; (filaVendas || []).forEach(v => { if (v && !v.sincStock) (v.baixas || []).forEach(b => { if (!b.feito) ps[b.produto_id] = (ps[b.produto_id] || 0) + (b.repor ? -1 : 1) * (Number(b.qtd) || 0); }); }); return ps; };
       // ---- só o que mudou (SQL v2.9.296): poucos bytes em vez da lista inteira ----
       if (_lojaLeves && _cursorProd) {
         const m = await _mudancasProdutos(_cursorProd);
@@ -2475,7 +2476,7 @@ body.spap-leve #m2-grid .m2-card { animation: none !important; transition: none 
   // Constrói o cartão visual de um produto (extraído para ser reutilizado também na tela
   // de "vendas recentes" que aparece antes de escolher uma categoria).
   function criarCardProduto(prod) {
-      const stock = parseInt(prod.stock) || 0;
+      const stock = spapQ(prod.stock);
       const noCarrinho = qtdNoCarrinho(prod);
       // O produto continua sempre vendável, mesmo com stock 0 ou negativo — a loja
       // pode ter mercadoria física que ainda não foi lançada no sistema. O stock
@@ -3076,14 +3077,19 @@ async function scannerFechar() {
     if (peso <= 0) { mostrarNotif('Valor inválido.', true); return; }
     const ex = carrinho.find(i => _mesmoProd(i, _kgProd));
     if (ex) ex.qtd = peso; else carrinho.push(Object.assign({}, _kgProd, { qtd: peso }));
-    renderCarrinho(); renderProdutos();
+    _depoisDoCarrinho();
     document.getElementById('modal-kg').classList.remove('ativo');
     const mostra = peso < 1 ? (Math.round(peso*1000) + ' g') : (peso.toFixed(3).replace(/\.?0+$/,'') + ' kg');
     mostrarNotif('🛒 ' + _kgProd.nome + ' — ' + mostra + ' (MT ' + (peso*precoKg).toFixed(2) + ')');
   }
 
+  // Depois de mexer no carrinho: na interface nova basta redesenhar o carrinho (a grelha de produtos não muda)
+  function _depoisDoCarrinho() {
+    renderCarrinho();
+    if (document.body.classList.contains('modo2')) _classicoPorDesenhar = true; else renderProdutos();
+  }
   function adicionarAoCarrinho(prod) {
-    const stock = parseInt(prod.stock) || 0;
+    const stock = spapQ(prod.stock);
     const ex = carrinho.find(i => _mesmoProd(i, prod));
     const qtdAtual = ex ? ex.qtd : 0;
     if (qtdAtual + 1 > stock) {
@@ -3092,9 +3098,7 @@ async function scannerFechar() {
       mostrarNotif('🛒 ' + prod.nome + ' adicionado!');
     }
     if (ex) ex.qtd++; else carrinho.push(Object.assign({}, prod, { qtd:1 }));
-    try { renderCarrinho(); } catch(e) { try { window.spapErro && spapErro('renderCarrinho: ' + e.message); } catch(_){} }
-    try { renderProdutos(); } catch(e) { try { window.spapErro && spapErro('renderProdutos: ' + e.message); } catch(_){} }
-    try { if (document.body.classList.contains('modo2')) { renderM2Cart(); } } catch(e) {}
+    try { _depoisDoCarrinho(); } catch(e) { try { window.spapErro && spapErro('renderCarrinho: ' + e.message); } catch(_){} }
   }
 
   /* ===== Teclado numérico de quantidade (2º clique num produto já no carrinho) ===== */
@@ -3171,14 +3175,14 @@ async function scannerFechar() {
     } else {
       carrinho.push(Object.assign({}, produtoQtdSelecionado, { qtd: novaQtd }));
     }
-    const stock = parseInt(produtoQtdSelecionado.stock) || 0;
+    const stock = spapQ(produtoQtdSelecionado.stock);
     if (novaQtd > stock) {
       mostrarNotif('⚠ Quantidade acima do stock registado — venda continua, mas verifica o stock!', true);
     } else {
       mostrarNotif('✅ Quantidade atualizada!');
     }
     fecharModalQuantidade();
-    renderCarrinho(); renderProdutos();
+    _depoisDoCarrinho();
   }
 
   async function descontarPreco(i) {
@@ -3243,9 +3247,9 @@ async function scannerFechar() {
     const item = carrinho[i];
     item.qtd += d;
     if (item.qtd <= 0) carrinho.splice(i,1);
-    renderCarrinho(); renderProdutos();
+    _depoisDoCarrinho();
   }
-  function removerItem(i) { carrinho.splice(i,1); renderCarrinho(); renderProdutos(); }
+  function removerItem(i) { carrinho.splice(i,1); _depoisDoCarrinho(); }
   async function limparCarrinho() { if(carrinho.length===0) return; if(await spapConfirmar('Limpar o carrinho?', 'Todos os produtos do carrinho vão ser retirados.', { icone:'🛒', ok:'Limpar', perigo:true })) { carrinho=[]; renderCarrinho(); renderProdutos(); } }
 
   const campoBusca = document.getElementById('campo-busca');
@@ -3477,7 +3481,7 @@ async function scannerFechar() {
     for (const itemCarrinho of carrinho) {
       const produtoReal = produtos.find(p => _mesmoProd(p, itemCarrinho));
       if (!produtoReal) continue;
-      const stockAtual = parseInt(produtoReal.stock) || 0;
+      const stockAtual = spapQ(produtoReal.stock);
       const novoStock = stockAtual - itemCarrinho.qtd;
       produtoReal.stock = novoStock;
       await supabaseClient.from('produtos').update({ stock: novoStock }).eq('id', produtoReal.id);
@@ -3593,7 +3597,7 @@ async function scannerFechar() {
   async function confirmarPagamento() {
    if (_aConfirmarVenda) return;            // já está a processar — ignora toques/Enter repetidos
    _aConfirmarVenda = true;
-   setTimeout(function(){ _aConfirmarVenda = false; }, 1500);
+   let _feita = false;
    try {
     if (!carrinho || carrinho.length === 0) { mostrarNotif('❌ Carrinho vazio.', true); return; }
     if (!sessaoAtual || !sessaoAtual.lojaId) { mostrarNotif('❌ Sessão inválida. Recarrega a página.', true); return; }
@@ -3606,6 +3610,7 @@ async function scannerFechar() {
       troco = rec - total;
     }
 
+    _feita = true;
     ultimaVendaCarrinho = JSON.parse(JSON.stringify(carrinho));
 
     // Numeração robusta: MAIOR número do dia + 1 (conta vendas E retornos, nunca repete)
@@ -3634,7 +3639,7 @@ async function scannerFechar() {
     for (const item of ultimaVendaCarrinho) {
       const p = produtos.find(x => x.id === item.id) || produtos.find(x => x.nome === item.nome);
       if (p) {
-        p.stock = (parseInt(p.stock)||0) - item.qtd;
+        p.stock = spapQ(spapQ(p.stock) - item.qtd);
         if (!produtosAfetados.includes(p.id)) produtosAfetados.push(p.id);
         const b = baixas.find(x => x.produto_id === p.id);
         if (b) b.qtd += item.qtd; else baixas.push({ produto_id: p.id, qtd: item.qtd });
@@ -3679,6 +3684,9 @@ async function scannerFechar() {
    } catch (err) {
      mostrarNotif('❌ Erro ao confirmar: ' + (err.message || err), true);
      console.error('Erro confirmarPagamento:', err);
+   } finally {
+     // venda feita: ignora toques repetidos 1,5 s; valor insuficiente/erro: pode corrigir e tentar logo
+     if (_feita) setTimeout(function(){ _aConfirmarVenda = false; }, 1500); else _aConfirmarVenda = false;
    }
   }
 
@@ -3774,7 +3782,7 @@ async function scannerFechar() {
             // desconta produto a produto; os já feitos ficam marcados (não descontam duas vezes ao tentar de novo)
             for (const b of v.baixas) {
               if (b.feito) continue;
-              const { error } = await spapMexerStock(b.produto_id, Number(b.qtd) || 0, false);
+              const { error } = await spapMexerStock(b.produto_id, Number(b.qtd) || 0, !!b.repor);
               if (error) throw error;          // só falta de internet chega aqui: tenta mais tarde
               b.feito = true; guardarFila();
             }
@@ -3794,7 +3802,15 @@ async function scannerFechar() {
         // 3. Itens — quantidades negativas (retornos) podem ser recusadas pela base de dados.
         //    Se isso acontecer, NÃO trava a venda: marca como enviado e segue em frente.
         if (!v.sincItens) {
-          const { error } = await supabaseClient.from('venda_itens').insert(
+          // Já se tentou antes e a resposta perdeu-se (rede fraca)? Vê primeiro se os itens já lá estão — senão ficavam a dobrar.
+          let jaLa = false;
+          if (v.itensTentados) {
+            const r0 = await supabaseClient.from('venda_itens').select('id').eq('venda_id', v.id).limit(1);
+            if (r0.error) throw r0.error;
+            jaLa = !!(r0.data && r0.data.length);
+          }
+          v.itensTentados = true; guardarFila();
+          const { error } = jaLa ? { error: null } : await supabaseClient.from('venda_itens').insert(
             v.itens.map(i => Object.assign({ venda_id: v.id, loja_id: v.loja_id }, i)));
           if (error) {
             const m = (error.message || '').toLowerCase();
@@ -3943,7 +3959,7 @@ async function scannerFechar() {
   }
 
   async function verificarNovidades() {
-    if (!navigator.onLine || !sessaoAtual) return;
+    if (document.hidden || !navigator.onLine || !sessaoAtual) return;
     try {
       // Conta produtos no servidor
       const { count } = await supabaseClient
@@ -3954,15 +3970,7 @@ async function scannerFechar() {
         mostrarNotif('🔔 O dono adicionou ' + (count - ultimoNumProdutos) + ' produto(s) novo(s)! Toca em ⟳ para atualizar.');
       }
       ultimoNumProdutos = count;
-
-      // Despachos pendentes
-      const { data: desp } = await supabaseClient
-        .from('despachos').select('id').eq('loja_id', sessaoAtual.lojaId)
-        .gte('criado_em', new Date(Date.now() - 60000).toISOString());
-      if (desp && desp.length > 0) {
-        bipNotificacao();
-        mostrarNotif('🚚 Chegou um despacho novo do dono! Vê no menu → Aviso de despacho.');
-      }
+      // (os despachos são vigiados em verificarNovidadesDono — aqui avisava em duplicado)
     } catch(e) {}
   }
   setInterval(verificarNovidades, 30000);
@@ -4164,7 +4172,7 @@ async function scannerFechar() {
       t += _col('  ' + fmtN(i.preco) + ' x ' + i.qtd, 'MT ' + fmtN(i.preco*i.qtd), W) + '\n';
     });
     t += linha + '\n';
-    const pecas = venda.itens.reduce((s,i)=>s+(parseInt(i.qtd)||0),0);
+    const pecas = venda.itens.reduce((s,i)=>s+(spapQ(i.qtd)),0);
     t += _col('Total de pecas:', String(pecas), W) + '\n';
     // TOTAL e TROCO em letra grande (dupla altura e largura) + negrito, para se verem bem
     const GRANDE = GS + '!' + '\x11', NORMAL = GS + '!' + '\x00', NEG = ESC + 'E\x01', NEGOFF = ESC + 'E\x00';
@@ -4268,7 +4276,7 @@ async function scannerFechar() {
       ? `<tr><td colspan="4" style="padding:14px;background:#fef2f2;color:#b91c1c;font-weight:bold;text-align:center;line-height:1.5;">⚠️ Esta venda NÃO registou produtos nem descontou o stock!<br><span style="font-weight:normal;font-size:12px;">Clica em <b>Retornar</b> aqui em baixo e vende de novo, para o stock ficar certo.</span></td></tr>`
       : venda.itens.map(i => `
       <tr><td class="c-nome">${i.nome}</td><td class="c-num">${fmtN(i.preco)}</td><td class="c-num">${i.qtd}</td><td class="c-num">${fmtN(i.preco*i.qtd)}</td></tr>`).join('');
-    const pecas = venda.itens.reduce((s,i) => s + (parseInt(i.qtd)||0), 0);
+    const pecas = venda.itens.reduce((s,i) => s + (spapQ(i.qtd)), 0);
     const elPecas = document.getElementById('recibo-pecas');
     if (elPecas) elPecas.textContent = pecas;
     document.getElementById('recibo-total').textContent = 'MT ' + fmtN(total);
@@ -5249,7 +5257,7 @@ async function scannerFechar() {
       topo = chaves.map((k, gi) => {
         window._perdaLotes[gi] = k;
         const items = grupos[k];
-        const tot = items.reduce((s,p)=>s+(parseInt(p.quantidade)||0),0);
+        const tot = items.reduce((s,p)=>s+(spapQ(p.quantidade)),0);
         const dt = new Date(items[0].criado_em).toLocaleString('pt-PT', {day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
         return `<div style="background:#fffbeb;border:1px solid #fcd34d;border-radius:12px;padding:14px;margin-bottom:12px;">
           <div onclick="togglePerdaLote(${gi})" style="cursor:pointer;">
@@ -5325,13 +5333,13 @@ async function scannerFechar() {
       return false; // já tratada noutro aparelho
     }
     const pid = produtoId || (rows[0] && rows[0].produto_id);
-    const q = parseInt(qtd) || (rows[0] && parseInt(rows[0].quantidade)) || 0;
+    const q = spapQ(qtd) || (rows[0] && spapQ(rows[0].quantidade)) || 0;
     if (pid && q > 0) {
       // baixar_stock devolve {error} (não atira). Se falhar, descontamos à mão.
       await spapMexerStock(pid, q, false);   // à prova de falhas (função do banco ou desconto directo)
       // atualiza o stock local (para o balconista ver logo)
       const pl = (typeof produtos !== 'undefined') ? produtos.find(x => x.id === pid) : null;
-      if (pl) pl.stock = Math.max(0, (parseInt(pl.stock)||0) - q);
+      if (pl) pl.stock = Math.max(0, spapQ(spapQ(pl.stock) - q));
     }
     return true;
   }
@@ -5493,12 +5501,12 @@ async function scannerFechar() {
       // 2) Só agora soma ao stock (garantido uma única vez)
       for (const it of (despachoAtual.itens || [])) {
         if (!it.produto_id) continue;
-        const q = parseInt(it.enviado) || 0;
+        const q = spapQ(it.enviado);
         if (q <= 0) continue;
         try { const _r = await spapMexerStock(it.produto_id, q, true); if (_r.error) throw _r.error; }
         catch(e) {
           const { data: prod } = await supabaseClient.from('produtos').select('stock').eq('id', it.produto_id).maybeSingle();
-          if (prod) await supabaseClient.from('produtos').update({ stock: (parseInt(prod.stock)||0) + q }).eq('id', it.produto_id);
+          if (prod) await supabaseClient.from('produtos').update({ stock: spapQ(spapQ(prod.stock) + q) }).eq('id', it.produto_id);
         }
       }
       despachoAtual.estado = 'confirmado';
@@ -5599,7 +5607,7 @@ async function scannerFechar() {
     const p = produtos.find(x => x.id === id);
     if (!p) return;
     if (trItens.some(i => i.produto_id === id)) { mostrarNotif('Já está na lista.', true); return; }
-    trItens.push({ produto_id: id, nome: p.nome, codigo: p.codigo || '', categoria: p.categoria || '', subcategoria: p.subcategoria || null, preco: p.preco || 0, stockAtual: parseInt(p.stock)||0, qtd: 1 });
+    trItens.push({ produto_id: id, nome: p.nome, codigo: p.codigo || '', categoria: p.categoria || '', subcategoria: p.subcategoria || null, preco: p.preco || 0, stockAtual: spapQ(p.stock), qtd: 1 });
     document.getElementById('tr-busca').value = '';
     document.getElementById('tr-sugestoes').innerHTML = '';
     trRenderLista();
@@ -5629,11 +5637,14 @@ async function scannerFechar() {
     if (!(await spapConfirmar('Enviar transferência?', 'Enviar '+trItens.length+' produto(s) para a outra loja?\nO stock sai daqui agora; a outra loja confirma para receber.'))) return;
     _enviandoTransf = true;
     if (btn) { btn.disabled = true; btn.style.opacity = '0.6'; btn.textContent = '⏳ A enviar...'; }
+    const _baixados = [];
     try {
       // 1) baixa o stock aqui (a mercadoria "vai a caminho")
       for (const it of trItens) {
-        const novo = Math.max(0, it.stockAtual - it.qtd);
-        await supabaseClient.from('produtos').update({ stock: novo }).eq('id', it.produto_id);
+        // desconta a quantidade no servidor (gravar o número do ecrã repunha stock antigo)
+        const _r = await spapMexerStock(it.produto_id, it.qtd, false);
+        if (_r.error || _r.falhou) throw (_r.error || _r.falhou);
+        _baixados.push(it);
       }
       // 2) cria a transferência pendente
       const itens = trItens.map(it => ({ nome: it.nome, codigo: it.codigo, categoria: it.categoria, subcategoria: it.subcategoria, preco: it.preco, qtd: it.qtd }));
@@ -5642,10 +5653,14 @@ async function scannerFechar() {
         criado_por: (sessaoAtual && sessaoAtual.vendedorCodigo) || 'balconista', estado: 'pendente'
       });
       if (error) throw error;
+      _baixados.length = 0;
       mostrarNotif('📤 Transferência enviada! A outra loja vai confirmar.');
       trItens = []; trRenderLista();
       if (typeof carregarTudo === 'function') carregarTudo();
-    } catch(e) { mostrarNotif('❌ ' + (e.message||e), true); }
+    } catch(e) {
+      for (const it of _baixados) { try { await spapMexerStock(it.produto_id, it.qtd, true); } catch(_) {} }   // não seguiu: devolve o que já tinha saído
+      mostrarNotif('❌ ' + (e.message||e), true);
+    }
     finally { _enviandoTransf = false; if (btn) { btn.disabled = false; btn.style.opacity = '1'; btn.textContent = '📤 Enviar transferência'; } }
   }
 
@@ -5661,7 +5676,7 @@ async function scannerFechar() {
       if (badge) { if (data && data.length) { badge.style.display='inline-block'; badge.textContent = data.length; } else badge.style.display='none'; }
       if (!data || !data.length) { div.innerHTML = '<div style="text-align:center;color:#cbd5e1;padding:16px;font-size:13px;">Nenhuma transferência a aguardar.</div>'; return; }
       div.innerHTML = data.map(t => {
-        const total = (t.itens||[]).reduce((s,i)=>s+(parseInt(i.qtd)||0),0);
+        const total = (t.itens||[]).reduce((s,i)=>s+(spapQ(i.qtd)),0);
         const nomeDe = (t.de && t.de.nome) || 'Outra loja';
         const linhas = (t.itens||[]).map(i => `<div style="font-size:12px;color:#475569;">• ${i.nome} × ${i.qtd}</div>`).join('');
         return `<div style="border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin-bottom:8px;">
@@ -5695,7 +5710,7 @@ async function scannerFechar() {
         if (it.codigo) { const r = await supabaseClient.from('produtos').select('id,stock').eq('loja_id', sessaoAtual.lojaId).eq('codigo', it.codigo).maybeSingle(); alvo = r.data; }
         if (!alvo && it.nome) { const r = await supabaseClient.from('produtos').select('id,stock').eq('loja_id', sessaoAtual.lojaId).eq('nome', it.nome).maybeSingle(); alvo = r.data; }
         if (alvo) {
-          await supabaseClient.from('produtos').update({ stock: (parseInt(alvo.stock)||0) + (parseInt(it.qtd)||0) }).eq('id', alvo.id);
+          await supabaseClient.from('produtos').update({ stock: spapQ(spapQ(alvo.stock) + spapQ(it.qtd)) }).eq('id', alvo.id);
         } else {
           // não existe nesta loja — cria (é o mesmo dono)
           await supabaseClient.from('produtos').insert({ loja_id: sessaoAtual.lojaId, nome: it.nome, codigo: it.codigo || '', categoria: it.categoria || 'Diversos', subcategoria: it.subcategoria || null, preco: it.preco || 0, stock: parseInt(it.qtd)||0 });
@@ -5725,7 +5740,7 @@ async function scannerFechar() {
         let alvo = null;
         if (it.codigo) { const r = await supabaseClient.from('produtos').select('id,stock').eq('loja_id', t.de_loja).eq('codigo', it.codigo).maybeSingle(); alvo = r.data; }
         if (!alvo && it.nome) { const r = await supabaseClient.from('produtos').select('id,stock').eq('loja_id', t.de_loja).eq('nome', it.nome).maybeSingle(); alvo = r.data; }
-        if (alvo) await supabaseClient.from('produtos').update({ stock: (parseInt(alvo.stock)||0) + (parseInt(it.qtd)||0) }).eq('id', alvo.id);
+        if (alvo) await supabaseClient.from('produtos').update({ stock: spapQ(spapQ(alvo.stock) + spapQ(it.qtd)) }).eq('id', alvo.id);
       }
       mostrarNotif('✖️ Transferência rejeitada. Stock devolvido.');
       carregarTransferenciasRecebidas();
@@ -5958,29 +5973,19 @@ async function scannerFechar() {
 
     // Produtos VOLTAM ao stock — usa o ID guardado no item (fiável)
     const produtosAfetados = [];
-    const falhasStock = [];
+    const falhasStock = [], baixas = [];
     for (const item of devDevolve) {
       const p = produtos.find(x => x.id === item.id) || produtos.find(x => x.nome === item.nome);
       if (!p) { falhasStock.push(item.nome + ' (não encontrado)'); continue; }
 
-      const stockAntes = parseInt(p.stock) || 0;
-      p.stock = stockAntes + item.qtd;
+      p.stock = spapQ(spapQ(p.stock) + item.qtd);
       if (!produtosAfetados.includes(p.id)) produtosAfetados.push(p.id);
-
-      // ATUALIZA JÁ NO SERVIDOR com await — assim o stock reflete de imediato no monitor.
-      // Se falhar, o utilizador é avisado e a fila tenta de novo mais tarde.
-      if (navigator.onLine) {
-        try {
-          const { error } = await supabaseClient.from('produtos')
-            .update({ stock: p.stock }).eq('id', p.id);
-          if (error) falhasStock.push(p.nome + ': ' + error.message);
-        } catch (e) {
-          falhasStock.push(p.nome + ': ' + (e.message || 'sem rede'));
-        }
-      }
+      // O servidor SOMA a quantidade (pela fila, já a seguir). Antes gravava-se o número deste aparelho por cima
+      // do servidor e apagavam-se as vendas feitas entretanto noutro balcão.
+      baixas.push({ produto_id: p.id, qtd: item.qtd, repor: true });
     }
     if (falhasStock.length > 0) {
-      mostrarNotif('⚠️ Stock por sincronizar: ' + falhasStock.join(' · ') + '. Vai tentar de novo.', true);
+      mostrarNotif('⚠️ Stock não reposto: ' + falhasStock.join(' · ') + '.', true);
     }
 
     // Grava como VENDA NEGATIVA (retorno) — total e quantidades negativos
@@ -6008,6 +6013,7 @@ async function scannerFechar() {
       criado_em: novaVenda.dataISO,
       itens: devDevolve.map(i => ({ produto_nome: i.nome, qtd: -i.qtd, preco_unitario: i.preco })),
       produtos_afetados: produtosAfetados,
+      baixas: baixas,
       sincVenda: false, sincItens: false, sincStock: false
     });
     guardarFila();
@@ -6299,7 +6305,7 @@ async function scannerFechar() {
       // venda com algum produto de stock negativo?
       const temStockNeg = (v.itens || []).some(it => {
         const p = produtos.find(x => x.nome === it.nome);
-        return p && (parseInt(p.stock) < 0);
+        return p && (spapQ(p.stock) < 0);
       });
       const titulo = ehRetorno
         ? `<span class="venda-card-numero" style="color:#dc2626;">↩️ Retorno #${v.numeroDoDia || '?'}</span>`
@@ -6410,12 +6416,13 @@ async function scannerFechar() {
   function mostrarNotif(msg,erro=false) {
     const n=document.getElementById('notif');
     n.textContent=msg; n.className='notif'+(erro?' erro-notif':''); n.style.display='block';
-    setTimeout(()=>n.style.display='none',2500);
+    clearTimeout(mostrarNotif._t);   // um aviso novo não pode ser apagado pelo relógio do anterior
+    mostrarNotif._t = setTimeout(()=>n.style.display='none', erro ? 4000 : 2500);
   }
 
   // ===== SISTEMA DE ATUALIZAÇÃO AUTOMÁTICA =====
   // Versão instalada nesta build. Mantém em sincronia com version.json a cada deploy.
-  const VERSAO_ATUAL = '2.9.309';
+  const VERSAO_ATUAL = '2.9.311';
   // Funciona comparando version.json do servidor com a versão guardada no localStorage.
   // Quando fazes deploy novo no Vercel, só precisas de mudar o número em version.json.
   // O PDV detecta automaticamente e pede para atualizar — sem alterar o index.html.
@@ -6705,8 +6712,8 @@ body.modo2.m2-escuro #m2-topbar .m2-user span.m2-edit-nome:hover { background:#1
 .m2-voar { position:fixed; z-index:9000; border-radius:14px; pointer-events:none; overflow:hidden; background:linear-gradient(180deg,#f0fdf4,#dcfce7); display:grid; place-items:center; box-shadow:0 10px 24px rgba(15,23,42,.25);
   transition:transform .55s cubic-bezier(.5,-.2,.6,1), opacity .55s ease-in; font-size:30px; }
 .m2-voar img { width:100%; height:100%; object-fit:cover; }
-.m2-pop { animation:m2-pop .4s cubic-bezier(.3,1.6,.5,1); display:inline-block; }
-@keyframes m2-pop { 0%{transform:scale(1)} 40%{transform:scale(1.22);color:#16a34a} 100%{transform:scale(1)} }
+.m2-pop { animation:m2-pulo .4s cubic-bezier(.3,1.6,.5,1); display:inline-block; }
+@keyframes m2-pulo { 0%{transform:scale(1)} 40%{transform:scale(1.22);color:#16a34a} 100%{transform:scale(1)} }
 #m2-cart.m2-salto { animation:m2-salto .45s cubic-bezier(.3,1.5,.5,1); }
 @keyframes m2-salto { 0%{transform:none} 35%{transform:translateY(-4px) scale(1.01)} 100%{transform:none} }
 @media (prefers-reduced-motion: reduce) { .m2-card.toque, .m2-pop, #m2-cart.m2-salto { animation:none; } .m2-voar { display:none; } }
@@ -6905,7 +6912,7 @@ body.modo2.m2-escuro #m2-sidebar { background:rgba(255,255,255,.07); }
 #m2-grid .m2-card.m2-sem-anim { animation:none; }
 #m2-grid .m2-mais { grid-column:1/-1; display:flex; align-items:center; justify-content:center; gap:14px; padding:14px; color:#64748b; font-size:13px; font-weight:600; }
 #m2-grid .m2-mais button { border:1px solid #e2e8f0; background:#fff; border-radius:999px; padding:8px 18px; font-weight:700; cursor:pointer; color:#0f172a; }
-body.spap-leve #m2-grid .m2-card { animation:none !important; }
+html.spap-leve body #m2-grid .m2-card { animation:none !important; }
 
 /* Transição suave de abertura dos modais (abas) */
 .modal-fundo.ativo { animation:m2-fade .18s ease; }
@@ -7781,6 +7788,7 @@ document.addEventListener('click', function(e){
     if (!card) return;
     card.classList.remove('toque'); void card.offsetWidth; card.classList.add('toque');
     setTimeout(function(){ card.classList.remove('toque'); }, 650);
+    if (window.spapLeve && spapLeve.ativo()) return;   // modo leve: fica o salto e o «+1», sem o produto a voar
     var alvo = null;
     ['m2-cart-n','m2-total','m2-mob-cart','m2-cart'].some(function(id){ var e = document.getElementById(id); if (e && e.offsetParent !== null && e.getBoundingClientRect().width) { alvo = e; return true; } return false; });
     var r0 = (card.querySelector('.m2-img') || card).getBoundingClientRect();
@@ -7945,7 +7953,7 @@ document.addEventListener('click', function(e){
   }, 700);
 </script>
 
-<script src="spap-vidro.js?v=10"></script>
+<script src="spap-vidro.js?v=11"></script>
 <script src="spap-dourado.js?v=7"></script>
 <script src="spap-rolagem.js?v=2"></script>
 <script src="spap-teclado.js?v=2"></script>
@@ -8305,8 +8313,8 @@ if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js').then(reg => {
       console.log('SW registado:', reg.scope);
 
-      // Verifica actualizações a cada 60 segundos
-      setInterval(() => { if (navigator.onLine !== false) reg.update().catch(() => {}); }, 60000);
+      // Verifica actualizações a cada 10 minutos (o version.json já é visto de 5 em 5)
+      setInterval(() => { if (navigator.onLine !== false) reg.update().catch(() => {}); }, 10 * 60000);
 
       // Nova versão disponível
       reg.addEventListener('updatefound', () => {
@@ -8384,6 +8392,7 @@ function estadoNet(estado) {
   }
 }
 // Verde/amarelo/vermelho conforme consegue chegar ao servidor E a velocidade
+let _netBoa = 0;
 async function verificarNetReal() {
   if (!navigator.onLine) { estadoNet('sem'); return; }
   try {
@@ -8396,11 +8405,13 @@ async function verificarNetReal() {
     const dt = ((performance && performance.now) ? performance.now() : Date.now()) - t0;
     // Chegou uma resposta do servidor (mesmo 401/404) => internet a funcionar
     void r;
+    _netBoa = dt > 2200 ? 0 : Date.now();
     estadoNet(dt > 2200 ? 'fraco' : 'bom');   // lento => fraco (oscila); rápido => bom
-  } catch(e) { estadoNet('sem'); }             // só erro de rede / timeout => sem internet
+  } catch(e) { _netBoa = 0; estadoNet('sem'); }             // só erro de rede / timeout => sem internet
 }
 verificarNetReal();
-setInterval(verificarNetReal, 15000);
+// rede boa: confirma de 45 em 45 s; rede fraca ou sem rede: de 15 em 15 s; ecrã escondido: não gasta dados
+setInterval(() => { if (document.hidden || (_netBoa && navigator.onLine && Date.now() - _netBoa < 40000)) return; verificarNetReal(); }, 15000);
 
 // Vendas pendentes de sincronização (guardadas offline)
 let vendasOffline = JSON.parse(localStorage.getItem('pdv_vendas_offline') || '[]');

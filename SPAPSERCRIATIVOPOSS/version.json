@@ -1,13 +1,16 @@
 {
-  "versao": "2.9.309",
-  "data": "2026-12-10",
+  "versao": "2.9.311",
+  "data": "2026-12-25",
   "novidades": [
-    "Videochamada robusta: sinais repetidos quando se perdem, servidor de vídeo (TURN) configurável no Painel, aviso claro se a rede bloquear; altifalante; partilha de ecrã na Loja."
+    "Inventário: produtos não encontrados já não voltam ao sistema, e os negativos ficam a 0."
   ],
   "melhorias": [
-    "Definições do Monitor: nova opção «Visitar o website»",
-    "Na aplicação (Android/iPhone), a Loja e a Banca pedem só o código do balconista; o e-mail só na primeira vez.",
-    "No navegador (web), volta a ser como antes: e-mail e senha, e depois o código do balconista.",
-    "Funciona em computadores e navegadores mais antigos."
+    "Loja e Monitor mais leves em telemóveis e computadores com pouca memória.",
+    "Monitor: totais e lucro de «Mês» e «Todas» contam agora todas as vendas (antes só as 1000 mais recentes).",
+    "Produtos a kg: o stock já não perde as gramas.",
+    "Devoluções: o stock é somado no servidor, sem apagar vendas feitas noutro balcão.",
+    "Rede fraca: os produtos de uma venda já não ficam registados a dobrar.",
+    "Pagamento: depois de corrigir o valor recebido, confirma logo à primeira.",
+    "Modo leve liga-se sozinho em aparelhos com 4 GB de memória ou menos (pode desligar nas Definições)."
   ]
 }

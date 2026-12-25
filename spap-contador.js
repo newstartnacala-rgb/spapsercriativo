@@ -29,7 +29,7 @@
     if (/,\d{1,2}$/.test(s)) s = s.replace(/\./g, '').replace(',', '.'); else s = s.replace(/,/g, '');
     var n = parseFloat(s); return isNaN(n) ? null : n;
   }
-  function calmo() { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
+  function calmo() { try { return document.documentElement.classList.contains('spap-leve') || matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
   function fmtDif(d, txt) {
     var mt = /MT/i.test(txt), a = Math.abs(d), dec = (Math.round(a) !== a) ? 0 : 0;
     var s = a.toFixed(dec).replace(/\B(?=(\d{3})+(?!\d))/g, '.');

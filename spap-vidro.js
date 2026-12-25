@@ -159,7 +159,15 @@
     aplicar();
     // mudanças dentro da grelha de produtos, do carrinho ou do relógio não abrem janelas: não vale a pena reexaminar a página
     var ZONAS = APP === 'pdv' ? '#m2-grid,#m2-cart-itens,#produtos-grelha,#carrinho-itens,#gd-cab-extra' : '#sv-nada';
-    function soZonas(rs) { for (var i = 0; i < rs.length; i++) { var t = rs[i].target; if (!(t && t.nodeType === 1 && t.closest && t.closest(ZONAS))) return false; } return true; }
+    // enfeites do toque num produto (o produto a voar, o salto do total): também não abrem janelas
+    function enfeite(m) {
+      if (APP !== 'pdv') return false;
+      if (m.type === 'attributes') return m.target.matches('#m2-total,#m2-cart-n,#m2-cart,.m2-voar');
+      if (m.target !== document.body) return false;
+      function voa(l) { for (var k = 0; k < l.length; k++) if (!(l[k].classList && l[k].classList.contains('m2-voar'))) return false; return true; }
+      return voa(m.addedNodes) && voa(m.removedNodes);
+    }
+    function soZonas(rs) { for (var i = 0; i < rs.length; i++) { if (enfeite(rs[i])) continue; var t = rs[i].target; if (!(t && t.nodeType === 1 && t.closest && t.closest(ZONAS))) return false; } return true; }
     new MutationObserver(function (rs) { if (soZonas(rs)) return; if (document.body.classList.contains('sv')) { agendar(); if (APP !== 'pdv') { clearTimeout(iniciar._m); iniciar._m = setTimeout(marcarMonitor, 120); } } })
       .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'open', 'hidden'] });
     // a interface pode mudar de clara para escura: acerta a cor do vidro

@@ -1,7 +1,7 @@
 /* SPAP — «Modo leve» para aparelhos com pouca memória ou lentos
    Liga-se sozinho quando:
      • a app Android diz que o telemóvel tem pouca memória (≤ 3 GB, «low RAM» ou memória a acabar);
-     • o navegador indica ≤ 2 GB (ou ≤ 4 GB com processador de ≤ 4 núcleos);
+     • o navegador indica ≤ 4 GB de memória;
      • o aparelho mostra que não aguenta (imagem a saltar: medido uma vez; fica lembrado).
    O que faz (as funções ficam todas iguais):
      • pára as animações decorativas que nunca acabam (brilhos, «água», moedas, pontos a pulsar);
@@ -26,8 +26,7 @@
       }
     } catch (e) {}
     var dm = navigator.deviceMemory, hc = navigator.hardwareConcurrency;
-    if (dm && dm <= 2) return 'memória ' + dm + ' GB';
-    if (dm && dm <= 4 && hc && hc <= 4) return 'memória ' + dm + ' GB · ' + hc + ' núcleos';
+    if (dm && dm <= 4) return 'memória ' + dm + ' GB' + (hc ? ' · ' + hc + ' núcleos' : '');
     if (LS.get('spap_leve_auto') === '1') return 'aparelho lento (medido)';
     return '';
   }
@@ -50,7 +49,13 @@
   function aoComecar(e) {
     if (!ligado) return;
     var t = e.target; if (!t || !t.getAnimations) return;
-    try { t.getAnimations().forEach(function (a) { if (!e.animationName || a.animationName === e.animationName) pararUma(a); }); } catch (x) {}
+    // brilhos feitos com ::before/::after: só aparecem com {subtree:true} (sem isto nunca paravam)
+    try {
+      (e.pseudoElement ? t.getAnimations({ subtree: true }) : t.getAnimations()).forEach(function (a) {
+        if (a.effect && a.effect.target !== t) return;
+        if (!e.animationName || a.animationName === e.animationName) pararUma(a);
+      });
+    } catch (x) {}
   }
 
   // ---------- 2) vidro (desfoque): fundo sólido equivalente ----------
@@ -97,9 +102,15 @@
     estiloVidro.textContent = regras.join('\n');
     (document.head || doc).appendChild(estiloVidro);   // sempre no fim: ganha às folhas que chegaram depois
   }
+  // elementos dentro da raiz (e a própria raiz, se servir)
+  function comRaiz(raiz, sel) {
+    var l = Array.prototype.slice.call((raiz || document).querySelectorAll(sel));
+    if (raiz && raiz.matches && raiz.matches(sel)) l.push(raiz);
+    return l;
+  }
   function vidroInline(raiz) {
     try {
-      (raiz || document).querySelectorAll('[style*="backdrop-filter"]').forEach(function (e) {
+      comRaiz(raiz, '[style*="backdrop-filter"]').forEach(function (e) {
         var bg = e.style.background || e.style.backgroundColor; if (bg && /rgba/.test(bg)) e.style.background = maisOpaco(bg);
       });
     } catch (x) {}
@@ -108,7 +119,7 @@
   // ---------- 3) imagens só quando aparecem ----------
   function imagensPreguicosas(raiz) {
     try {
-      (raiz || document).querySelectorAll('img:not([loading])').forEach(function (i) {
+      comRaiz(raiz, 'img:not([loading])').forEach(function (i) {
         if (i.closest('#tela-carregando,#carregando,.pc-cena,.tc-cena')) return;
         i.setAttribute('loading', 'lazy'); if (!i.hasAttribute('decoding')) i.setAttribute('decoding', 'async');
       });
@@ -118,17 +129,49 @@
   var CSS = '' +
     'html.spap-leve:not(#l1):not(#l2):not(#l3) *:not(#l4):not(#l5),html.spap-leve:not(#l1):not(#l2):not(#l3) *:not(#l4):not(#l5)::before,html.spap-leve:not(#l1):not(#l2):not(#l3) *:not(#l4):not(#l5)::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;}' +
     'html.spap-leve .spap-neve{display:none!important;}' +
+    /* Monitor: as listas não repetem a animação de entrada a cada venda */
+    'html.spap-leve .t10-anim,html.spap-leve .uv-anim,html.spap-leve .t10-anim .t10-img,html.spap-leve .t10-anim .t10-barra i{animation:none!important;}' +
     /* sombras enormes e desfocadas custam memória gráfica: ficam mais simples */
     'html.spap-leve .spap-grinalda:after{animation:none!important;}' +
     '#spap-leve-aviso{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2147483600;display:flex;align-items:center;gap:10px;' +
       'background:#0f172a;color:#fff;font:600 13px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:10px 12px 10px 14px;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:calc(100vw - 24px);}' +
     '#spap-leve-aviso button{border:0;border-radius:9px;padding:6px 10px;font:700 12px system-ui,sans-serif;background:#334155;color:#fff;cursor:pointer;}';
 
-  var obs = null, pend = false;
+  // só examina o que entrou de novo na página (antes voltava a percorrer a página inteira a cada mudança)
+  var obs = null, pend = false, novos = [];
   function aoMudarDom(muts) {
-    if (pend) return; pend = true;
-    setTimeout(function () { pend = false; if (!ligado) return; imagensPreguicosas(); vidroInline(); }, 400);
+    for (var i = 0; i < muts.length; i++) { var a = muts[i].addedNodes; for (var j = 0; j < a.length; j++) if (a[j].nodeType === 1) novos.push(a[j]); }
+    if (pend || !novos.length) return; pend = true;
+    setTimeout(function () {
+      pend = false; var l = novos; novos = []; if (!ligado) return;
+      l.forEach(function (n) { if (n.isConnected) { imagensPreguicosas(n); vidroInline(n); } });
+    }, 400);
   }
+
+  // ---------- 4) descanso: 20 s sem ninguém tocar → os enfeites param (em TODOS os aparelhos) ----------
+  // Só os enfeites desta lista (alarmes, chamadas, rodinhas de espera e avisos nunca param). Ao primeiro toque, continuam.
+  var ENFEITE = /^(agua-|kpi-|vr[A-Z]|vv-|uvCarro|carro|su-(flutua|brilho)|m2GvBrilho|m2EdBrilho|m2-sos-pulse|t10Brilha|trofeu|coroa|salToca|nav-ico|bt-brilho|pgBrilho|npPulso|pulsar$|spapPisca|spapSelo)/;
+  var ultToque = Date.now(), dormindo = false, paradas = [];
+  function descansar() {
+    if (ligado || document.hidden || !document.getAnimations || Date.now() - ultToque < 20000) return;
+    try {
+      document.getAnimations().forEach(function (a) {
+        if (a.playState !== 'running' || !ENFEITE.test(a.animationName || '') || !eInfinita(a)) return;
+        a.pause(); paradas.push(a);
+      });
+    } catch (e) {}
+    if (!dormindo) { dormindo = true; doc.classList.add('spap-descanso'); }
+  }
+  function acordar() {
+    ultToque = Date.now(); if (!dormindo) return;
+    dormindo = false; doc.classList.remove('spap-descanso');
+    var l = paradas; paradas = [];
+    l.forEach(function (a) { try { if (a.playState === 'paused' && a.effect && a.effect.target && a.effect.target.isConnected) a.play(); } catch (e) {} });
+    try { window.dispatchEvent(new CustomEvent('spap-acordou')); } catch (e) {}
+  }
+  ['pointerdown', 'pointermove', 'touchstart', 'keydown', 'wheel'].forEach(function (n) { window.addEventListener(n, acordar, { capture: true, passive: true }); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) acordar(); });
+  setInterval(descansar, 5000);
 
   function aviso() {
     if (LS.get('spap_leve_avisado') === '1' || !document.body) return;
