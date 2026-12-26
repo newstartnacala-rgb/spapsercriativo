@@ -1,8 +1,9 @@
 {
-  "versao": "2.9.311",
-  "data": "2026-12-25",
+  "versao": "2.9.312",
+  "data": "2026-12-26",
   "novidades": [
-    "Inventário: produtos não encontrados já não voltam ao sistema, e os negativos ficam a 0."
+    "Painel do Super Admin: «Centro de problemas» em pastas, com o que falta resolver e o que já foi resolvido, explicado e com os passos.",
+    "Modo de emergência: se o banco de dados cair, o super admin entra no Painel na mesma (e vai lá directamente ao abrir a app)."
   ],
   "melhorias": [
     "Loja e Monitor mais leves em telemóveis e computadores com pouca memória.",

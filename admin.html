@@ -8,7 +8,7 @@
 <script>
   // Painel sempre na versão mais recente: se o aparelho mostrar uma cópia antiga, recarrega a nova
   (function () {
-    var VER = '2.9.311';
+    var VER = '2.9.312';
     try {
       fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
         var nova = j && j.versao; if (!nova || nova === VER) return;
@@ -627,11 +627,12 @@ body { font-family:"Segoe UI",-apple-system,system-ui,Roboto,Arial,sans-serif; c
     <div class="bd-div" id="sec-erros">
       <div class="bd-cab">
         <span class="bd-cab-ic er-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg></span>
-        <div><b>Erros do sistema</b><small>Tudo o que corre mal na Loja, nos Monitores, na Banca e no login aparece aqui, com a loja, a hora e quantas vezes aconteceu.</small></div>
+        <div><b>Centro de problemas</b><small>Tudo o que corre mal na Loja, nos Monitores, na Banca e no login, arrumado em pastas. Abra uma pasta para ver o que falta resolver e o que já foi resolvido, com a explicação e os passos.</small></div>
         <button class="bd-atual" onclick="erCarregar(true)" title="Atualizar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg></button>
       </div>
       <div class="er-resumo" id="er-resumo"></div>
       <div class="er-filtros" id="er-filtros"></div>
+      <div id="er-aviso-sql"></div>
       <div id="er-lista"><div class="er-vazio">A carregar…</div></div>
     </div>
 
@@ -642,7 +643,7 @@ body { font-family:"Segoe UI",-apple-system,system-ui,Roboto,Arial,sans-serif; c
 <div class="notif" id="notif"></div>
 
 <script src="spap-erros.js?v=2"></script>
-<script src="supabase-config.js?v=9"></script>
+<script src="supabase-config.js?v=10"></script>
 <script src="spap-video.js?v=3"></script>
 <script>
 // Super admins (a mesma lista está no monitor.html e na função eh_super_admin() do Supabase)
@@ -658,13 +659,21 @@ function notif(msg, erro = false) {
   setTimeout(() => n.style.display = 'none', 2800);
 }
 
+function adComPrazo(p, ms){ return Promise.race([p, new Promise((_, n) => setTimeout(() => n(new Error('tempo')), ms))]); }
 async function iniciar() {
-  const { data: sd } = await supabaseClient.auth.getSession();
+  const pediuEmerg = new URLSearchParams(location.search).has('emergencia');
+  let sd = { session: null };
+  try { sd = (await adComPrazo(supabaseClient.auth.getSession(), 6000)).data || sd; } catch(e) {}
   if (!sd.session) {
+    // Sem sessão: se o banco de dados está em baixo (ou o login pediu), o super admin entra em modo de emergência
+    let caiu = pediuEmerg;
+    if (!caiu) { try { caiu = (await spapBdEmBaixo(5000)).caiu; } catch(e) {} }
+    if (caiu) return adEntrarEmergencia();
     localStorage.setItem('pdv_login_destino', 'admin.html');
     window.location.href = 'login.html';
     return;
   }
+  window._adEmail = (sd.session.user.email || '').trim().toLowerCase();
   if (!ADMIN_EMAILS.includes((sd.session.user.email || '').trim().toLowerCase())) {
     document.getElementById('tela-carregando').style.display = 'none';
     document.getElementById('tela-negado').style.display = 'flex';
@@ -674,10 +683,108 @@ async function iniciar() {
   // o código de acesso está no fim da página: espera que esteja carregado
   for (let i = 0; i < 200 && typeof window.adPedirPin !== 'function'; i++) await new Promise(r => setTimeout(r, 25));
   await adPedirPin();
+  try { spapMarcarAparelhoSuper(window._adEmail); } catch(e) {}
   document.getElementById('app').style.display = 'block';
   setTimeout(bdVerificar, 300);
+  // com sessão mas o banco de dados em baixo: mostra o Painel em modo de emergência (diagnóstico continua a funcionar)
+  try { const b = await spapBdEmBaixo(5000); if (b.caiu) { adModoEmergencia(b.status); return; } } catch(e) {}
   await carregarLojas();
   filtrar('todas');
+}
+
+/* ===== MODO DE EMERGÊNCIA =====
+   Quando o banco de dados (Supabase) não responde, o super admin continua a entrar no Painel:
+   • a senha é confirmada neste aparelho (guardada da última entrada com internet) e o código de acesso é pedido na mesma;
+   • ficam o «Estado do banco de dados» (testa o servidor e os avisos da Supabase) e o «Centro de problemas»
+     (com a cópia dos erros guardada neste aparelho e o problema actual), com os passos para resolver;
+   • de 20 em 20 s volta a testar; quando o banco voltar, aparece «Entrar normalmente». */
+async function adEntrarEmergencia(){
+  document.getElementById('tela-carregando').style.display = 'none';
+  let email = '';
+  try { email = sessionStorage.getItem('spap_emerg_email') || ''; } catch(e) {}
+  if (!email || !ADMIN_EMAILS.includes(email)) email = await adPedirIdentidade();
+  window._adEmail = email;
+  for (let i = 0; i < 200 && typeof window.adPedirPin !== 'function'; i++) await new Promise(r => setTimeout(r, 25));
+  await adPedirPin();
+  try { sessionStorage.removeItem('spap_emerg_email'); } catch(e) {}
+  document.getElementById('app').style.display = 'block';
+  let st = 0; try { st = (await spapBdEmBaixo(5000)).status; } catch(e) {}
+  adModoEmergencia(st);
+}
+// pede email e senha de super admin e confirma-os neste aparelho (sem banco de dados)
+function adPedirIdentidade(){
+  return new Promise(res => {
+    const d = document.createElement('div'); d.id = 'ad-emerg-login';
+    d.innerHTML = '<div class="ael-c" role="dialog" aria-modal="true" aria-labelledby="ael-t">'
+      + '<div class="ael-ic">🚨</div><h2 id="ael-t">Modo de emergência</h2>'
+      + '<p>O banco de dados não está a responder, por isso o login normal não funciona. O super admin pode entrar no Painel de Administração para ver o diagnóstico e os passos para resolver.</p>'
+      + '<input id="ael-email" type="email" placeholder="Email de super admin" autocomplete="username">'
+      + '<input id="ael-senha" type="password" placeholder="Senha" autocomplete="current-password">'
+      + '<div class="ael-msg" id="ael-msg"></div><button type="button" id="ael-ok">Entrar no Painel</button>'
+      + '<small>A senha é confirmada neste aparelho (da última vez que entrou com internet). Depois é pedido o código de acesso.</small></div>';
+    document.body.appendChild(d);
+    const msg = d.querySelector('#ael-msg'), bt = d.querySelector('#ael-ok');
+    async function tentar(){
+      const em = d.querySelector('#ael-email').value.trim().toLowerCase(), se = d.querySelector('#ael-senha').value;
+      if (!ADMIN_EMAILS.includes(em)) { msg.textContent = 'Este email não é de super admin.'; return; }
+      if (!se) { msg.textContent = 'Escreva a senha.'; return; }
+      bt.disabled = true; msg.textContent = '';
+      let v = null; try { v = await spapVerificarAcessoOffline(em, se); } catch(e) {}
+      bt.disabled = false;
+      if (v === false) { msg.textContent = 'Senha errada.'; return; }
+      // v === null: este aparelho ainda não tinha a senha guardada — entra só com o diagnóstico (o código de acesso continua obrigatório)
+      d.remove(); res(em);
+    }
+    bt.onclick = tentar;
+    d.addEventListener('keydown', e => { if (e.key === 'Enter') tentar(); });
+    setTimeout(() => d.querySelector('#ael-email').focus(), 50);
+  });
+}
+let _adEmergT = 0;
+function adModoEmergencia(status){
+  window._adEmerg = true;
+  document.body.classList.add('ad-emerg');
+  // faixa no topo
+  let f = document.getElementById('ad-emerg-faixa');
+  if (!f) {
+    f = document.createElement('div'); f.id = 'ad-emerg-faixa';
+    const ban = document.querySelector('#app .ad-banner'); ban.parentNode.insertBefore(f, ban.nextSibling);
+  }
+  f.innerHTML = '<div class="aef-l1"><span class="aef-pt"></span><b>Modo de emergência — o banco de dados não está a responder' + (status ? ' (código ' + status + ')' : '') + '</b></div>'
+    + '<p>As lojas podem continuar a vender no modo offline: as vendas ficam guardadas nos aparelhos e seguem quando o banco voltar. Aqui tem o diagnóstico do servidor e o «Centro de problemas» com os passos para resolver.</p>'
+    + '<div class="aef-passos"><b>O que fazer agora:</b><ol>'
+    + '<li>Veja em baixo o «Estado do banco de dados»: diz se a Supabase anuncia um problema ou manutenção.</li>'
+    + '<li>Confirme o projecto em <a href="https://supabase.com/dashboard" target="_blank" rel="noopener">supabase.com/dashboard</a>: se estiver em pausa, carregue em «Restore project»; se o plano chegou ao limite, veja «Billing».</li>'
+    + '<li>Veja se é uma falha geral em <a href="https://status.supabase.com" target="_blank" rel="noopener">status.supabase.com</a>.</li>'
+    + '<li>Este Painel volta a testar sozinho de 20 em 20 segundos.</li></ol></div>'
+    + '<div class="aef-rod"><span id="aef-teste">A testar o banco de dados…</span><button type="button" id="aef-entrar" onclick="adSairEmergencia()" disabled>Entrar normalmente</button></div>';
+  // erros: cópia deste aparelho + o problema actual
+  const copia = erLerCopia(), agora = new Date().toISOString();
+  _erLista = (copia && copia.l ? copia.l.slice() : []).filter(e => e && e.id > 0);
+  _erLista.unshift({ id: -1, tipo: 'bd', app: 'admin', codigo: String(status || '0'), mensagem: 'O banco de dados não está a responder', criado_em: agora, ultimo_em: agora, vezes: 1, resolvido: false,
+    detalhe: 'Detectado pelo Painel ' + new Date().toLocaleString('pt-PT') + (copia ? '\nCópia dos erros deste aparelho de ' + new Date(copia.t).toLocaleString('pt-PT') : '\nEste aparelho ainda não tinha cópia dos erros.') });
+  erDesenhar(); adAlertaGeral();
+  const tl = document.getElementById('er-aviso-sql');
+  if (tl) tl.innerHTML = '<div class="er-sql">🚨 Modo de emergência: a lista mostra a cópia guardada neste aparelho' + (copia ? ' (de ' + new Date(copia.t).toLocaleString('pt-PT') + ')' : ' (ainda sem cópia)') + ' e o problema actual. Resolver e marcar como resolvido ficam disponíveis quando o banco de dados voltar.</div>';
+  try { bdVerificar(); } catch(e) {}
+  clearInterval(_adEmergT); _adEmergT = setInterval(adTestarEmergencia, 20000); adTestarEmergencia();
+}
+async function adTestarEmergencia(){
+  const t = document.getElementById('aef-teste'), b = document.getElementById('aef-entrar'); if (!t) return;
+  t.textContent = 'A testar o banco de dados…';
+  let r = { caiu: true }; try { r = await spapBdEmBaixo(6000); } catch(e) {}
+  const hora = new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  if (!r.caiu && !r.semInternet) {
+    t.innerHTML = '✅ <b>O banco de dados voltou a responder</b> (' + hora + '). Já pode entrar normalmente.';
+    b.disabled = false; document.getElementById('ad-emerg-faixa').classList.add('voltou');
+    const inc = (_erLista || []).find(e => e.id === -1); if (inc) { inc.resolvido = true; inc.resolvido_em = new Date().toISOString(); inc.resolucao = 'O banco de dados voltou a responder sozinho (testado pelo Painel).'; erDesenhar(); }
+  } else t.textContent = (r.semInternet ? '📡 Este aparelho está sem internet' : '⛔ Ainda sem resposta') + ' · último teste ' + hora + ' · próximo daqui a 20 s';
+  try { bdVerificar(); } catch(e) {}
+}
+async function adSairEmergencia(){
+  clearInterval(_adEmergT);
+  let s = null; try { s = (await supabaseClient.auth.getSession()).data.session; } catch(e) {}
+  if (s) location.replace('admin.html'); else { localStorage.setItem('pdv_login_destino', 'admin.html'); location.href = 'login.html'; }
 }
 
 async function carregarLojas() {
@@ -1802,6 +1909,76 @@ async function bdVerificar(manual){
 .er-res.a{background:#eff6ff;color:#1e40af;} .er-res.ok{background:#f0fdf4;color:#166534;} .er-res.mau{background:#fff7ed;color:#9a3412;}
 .er-spin{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid #93c5fd;border-top-color:#1d4ed8;margin-right:7px;vertical-align:-2px;animation:bdGira .7s linear infinite;}
 .er-vazio{padding:22px 10px;text-align:center;color:#64748b;font-size:13px;}
+/* --- Centro de problemas: pastas --- */
+.erp-grelha{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;}
+.erp{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:16px;background:#fff;border:1.5px solid #e2e8f0;transition:transform .15s,box-shadow .15s,border-color .15s;min-width:0;}
+.erp:hover{transform:translateY(-2px);box-shadow:0 10px 22px rgba(15,23,42,.08);border-color:#cbd5e1;}
+.erp:focus-visible{outline:3px solid rgba(37,99,235,.35);outline-offset:2px;}
+.erp-ic{width:46px;height:38px;position:relative;}
+.erp-ic svg{width:46px;height:38px;}
+.erp-ic .n{position:absolute;right:-6px;top:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:#dc2626;color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center;box-shadow:0 0 0 2px #fff;}
+.erp b{font-size:13.5px;color:#0f172a;line-height:1.25;}
+.erp small{font-size:11.5px;color:#64748b;line-height:1.35;}
+.erp .erp-est{font-size:11px;font-weight:800;padding:2px 8px;border-radius:99px;align-self:flex-start;}
+.erp.critico{border-color:#fca5a5;background:#fff7f7;} .erp.critico .erp-est{background:#fee2e2;color:#b91c1c;}
+.erp.aberto{border-color:#fcd34d;} .erp.aberto .erp-est{background:#fef3c7;color:#92400e;}
+.erp.limpo .erp-est{background:#dcfce7;color:#166534;} .erp.vazia{opacity:.72;} .erp.vazia .erp-est{background:#f1f5f9;color:#64748b;}
+.erp-aberta{border:1.5px solid #e2e8f0;border-radius:18px;background:#fff;overflow:hidden;animation:apEntra .2s ease;}
+.erp-topo{display:flex;align-items:center;gap:10px;padding:12px 14px;background:#f8fafc;border-bottom:1px solid #e2e8f0;}
+.erp-topo .erp-volta{all:unset;cursor:pointer;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:#fff;border:1px solid #e2e8f0;font-size:18px;color:#334155;}
+.erp-topo b{font-size:15px;color:#0f172a;display:block;} .erp-topo small{font-size:12px;color:#64748b;}
+.erp-abas{display:flex;gap:6px;padding:10px 14px 0;}
+.erp-abas button{all:unset;cursor:pointer;padding:8px 12px;border-radius:10px 10px 0 0;font-size:12.5px;font-weight:800;color:#64748b;border-bottom:3px solid transparent;}
+.erp-abas button.on{color:#0f172a;border-bottom-color:#2563eb;}
+.erp-corpo{padding:12px 14px 14px;}
+.erx{border:1px solid #e2e8f0;border-radius:14px;margin-bottom:8px;background:#fff;overflow:hidden;position:relative;}
+.erx::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:#f59e0b;}
+.erx.g-critico::before{background:#dc2626;} .erx.g-aviso::before{background:#94a3b8;} .erx.feito::before{background:#22c55e;}
+.erx>summary{list-style:none;cursor:pointer;padding:11px 12px 11px 16px;display:flex;flex-direction:column;gap:4px;}
+.erx>summary::-webkit-details-marker{display:none;}
+.erx-l1{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px;font-weight:800;}
+.erx-g{padding:2px 8px;border-radius:99px;} .erx-g.critico{background:#fee2e2;color:#b91c1c;} .erx-g.importante{background:#fef3c7;color:#92400e;} .erx-g.aviso{background:#f1f5f9;color:#475569;} .erx-g.feito{background:#dcfce7;color:#166534;}
+.erx-l1 .erx-vz{color:#dc2626;} .erx-l1 .erx-hora{margin-left:auto;color:#94a3b8;}
+.erx-tit{font-size:14px;font-weight:800;color:#0f172a;line-height:1.3;}
+.erx-sub{font-size:12px;color:#64748b;line-height:1.35;word-break:break-word;}
+.erx-det{padding:0 14px 14px 16px;border-top:1px dashed #e2e8f0;}
+.erx-sec{margin-top:10px;} .erx-sec h5{margin:0 0 4px;font-size:11.5px;letter-spacing:.3px;text-transform:uppercase;color:#64748b;}
+.erx-sec p{margin:0;font-size:13px;color:#1e293b;line-height:1.5;}
+.erx-sec ol{margin:0;padding-left:20px;font-size:13px;color:#1e293b;line-height:1.55;}
+.erx-info{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px;margin-top:10px;}
+.erx-info span{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:7px 9px;font-size:12px;color:#334155;min-width:0;word-break:break-word;}
+.erx-info span i{display:block;font-style:normal;font-size:10.5px;font-weight:800;color:#94a3b8;text-transform:uppercase;letter-spacing:.3px;}
+.erx-det details>summary{font-size:12px;font-weight:700;color:#475569;cursor:pointer;}
+.erx-feito{margin-top:10px;padding:10px 12px;border-radius:12px;background:#f0fdf4;border:1px solid #bbf7d0;font-size:12.5px;color:#166534;line-height:1.5;}
+.erx-nota{display:none;margin-top:8px;} .erx-nota.on{display:block;}
+.erx-nota textarea{width:100%;box-sizing:border-box;min-height:62px;border-radius:10px;border:1.5px solid #e2e8f0;padding:8px 10px;font-family:inherit;font-size:13px;resize:vertical;}
+.erx-nota .er-acoes{margin-top:6px;}
+.er-acoes .er-reabrir{color:#b45309;}
+.er-sql{margin-bottom:10px;padding:9px 12px;border-radius:12px;background:#eff6ff;border:1px solid #bfdbfe;font-size:12.5px;color:#1e3a8a;line-height:1.45;}
+.erp-vazio{padding:26px 10px;text-align:center;color:#64748b;font-size:13px;}
+/* --- Modo de emergência --- */
+body.ad-emerg #app .container > *:not(.ad-acoes):not(.ad-banner):not(#ad-emerg-faixa):not(#ad-alerta-sis):not(#sec-bd):not(#sec-erros):not(.ad-rodape){display:none !important;}
+body.ad-emerg .ad-acoes .ad-acoes-dir{display:none;}
+#ad-emerg-faixa{margin:0 0 14px;padding:14px 16px;border-radius:18px;background:#fef2f2;border:1.5px solid #fca5a5;color:#7f1d1d;}
+#ad-emerg-faixa.voltou{background:#f0fdf4;border-color:#86efac;color:#14532d;}
+#ad-emerg-faixa .aef-l1{display:flex;align-items:center;gap:10px;font-size:15px;}
+#ad-emerg-faixa .aef-pt{width:12px;height:12px;border-radius:50%;background:#ef4444;box-shadow:0 0 0 5px rgba(239,68,68,.2);flex-shrink:0;}
+#ad-emerg-faixa.voltou .aef-pt{background:#22c55e;box-shadow:0 0 0 5px rgba(34,197,94,.2);}
+#ad-emerg-faixa p{margin:8px 0;font-size:13px;line-height:1.5;}
+#ad-emerg-faixa .aef-passos{font-size:13px;line-height:1.55;} #ad-emerg-faixa ol{margin:4px 0 0;padding-left:20px;} #ad-emerg-faixa a{color:inherit;font-weight:800;}
+#ad-emerg-faixa .aef-rod{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;font-size:12.5px;}
+#ad-emerg-faixa .aef-rod span{flex:1;min-width:200px;}
+#ad-emerg-faixa button{height:38px;padding:0 16px;border-radius:12px;border:0;background:#16a34a;color:#fff;font-family:inherit;font-weight:800;cursor:pointer;}
+#ad-emerg-faixa button:disabled{background:#cbd5e1;cursor:default;}
+#ad-emerg-login{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;background:linear-gradient(160deg,#0f172a,#1e293b);padding:16px;}
+#ad-emerg-login .ael-c{width:min(420px,100%);background:#fff;border-radius:22px;padding:22px 20px;box-shadow:0 24px 60px rgba(0,0,0,.4);text-align:center;}
+#ad-emerg-login .ael-ic{font-size:40px;} #ad-emerg-login h2{margin:6px 0 8px;font-size:20px;color:#b91c1c;}
+#ad-emerg-login p{margin:0 0 14px;font-size:13.5px;color:#475569;line-height:1.5;}
+#ad-emerg-login input{width:100%;box-sizing:border-box;height:46px;border-radius:12px;border:1.5px solid #e2e8f0;padding:0 14px;font-family:inherit;font-size:15px;margin-bottom:8px;}
+#ad-emerg-login button{width:100%;height:48px;border-radius:12px;border:0;background:linear-gradient(135deg,#dc2626,#b91c1c);color:#fff;font-family:inherit;font-weight:800;font-size:15px;cursor:pointer;margin-top:4px;}
+#ad-emerg-login .ael-msg{min-height:18px;color:#dc2626;font-size:13px;font-weight:700;margin:2px 0 4px;}
+#ad-emerg-login small{display:block;margin-top:10px;font-size:11.5px;color:#94a3b8;line-height:1.45;}
+@media(max-width:420px){.erp-grelha{grid-template-columns:1fr 1fr;}}
 </style>
 <script>
 /* ===== Erros do sistema (tabela spap_erros) ===== */
@@ -1810,28 +1987,180 @@ const ER_APPS = { loja:'Loja (vendas)', monitor:'Monitor principal', banca:'Banc
 const ER_TIPOS = { bd:'Banco de dados', rede:'Ligação', auth:'Login/contas', pagina:'Página' };
 function erQuando(d){ const ms = Date.now() - new Date(d).getTime(); if (ms < 60000) return 'agora'; if (ms < 3600e3) return 'há ' + Math.round(ms/60000) + ' min'; if (ms < 86400e3) return 'há ' + Math.round(ms/3600e3) + ' h'; return new Date(d).toLocaleString('pt-PT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}); }
 async function erCarregar(manual){
+  if (window._adEmerg) { if (manual) adTestarEmergencia(); return; }
   const { data, error } = await supabaseClient.from('spap_erros').select('*').order('ultimo_em', { ascending: false }).limit(200);
   const L = document.getElementById('er-lista');
   if (error) { _erLista = null; L.innerHTML = '<div class="er-vazio">' + (/spap_erros|relation|PGRST205|42P01/i.test(error.message + error.code) ? 'Para começar a registar os erros do sistema, corre no Supabase o SQL <b>atualizacao-v2.9.266-erros-do-sistema.sql</b>.' : 'Não foi possível ler os erros: ' + bdEsc(error.message)) + '</div>'; document.getElementById('er-resumo').innerHTML = ''; document.getElementById('er-filtros').innerHTML = ''; adAlertaGeral(); return; }
-  _erLista = data || []; erDesenhar(); adAlertaGeral();
+  _erLista = data || []; erGuardarCopia(); erDesenhar(); adAlertaGeral();
   if (manual) notif('✅ Erros do sistema atualizados');
 }
-function erDesenhar(){
-  const L = document.getElementById('er-lista'), ag = Date.now();
-  const abertos = _erLista.filter(e => !e.resolvido), h24 = abertos.filter(e => ag - new Date(e.ultimo_em) < 864e5), bd = abertos.filter(e => e.tipo === 'bd' || e.tipo === 'rede');
-  document.getElementById('er-resumo').innerHTML = '<span class="' + (h24.length ? 'mau' : 'ok') + '"><b>' + h24.length + '</b><small>Últimas 24 h</small></span><span class="' + (bd.length ? 'mau' : 'ok') + '"><b>' + bd.length + '</b><small>Banco de dados</small></span><span><b>' + abertos.reduce((s, e) => s + (e.vezes || 1), 0) + '</b><small>Ocorrências</small></span>';
-  const F = [['abertos','Por resolver (' + abertos.length + ')'],['bd','Banco de dados'],['pagina','Páginas'],['todos','Todos']];
-  const nAuto = abertos.length;
-  document.getElementById('er-filtros').innerHTML = (nAuto ? '<button class="er-tudo" onclick="erResolverTudo()">🔧 Resolver todos (' + nAuto + ')</button>' : '') + F.map(f => '<button class="' + (_erFiltro === f[0] ? 'on' : '') + '" onclick="_erFiltro=\'' + f[0] + '\';erDesenhar()">' + f[1] + '</button>').join('') + (_erLista.some(e => e.resolvido) ? '<button class="er-limpar" onclick="erLimpar()">Apagar resolvidos</button>' : '');
-  let v = _erLista;
-  if (_erFiltro === 'abertos') v = abertos; else if (_erFiltro === 'bd') v = abertos.filter(e => e.tipo === 'bd' || e.tipo === 'rede' || e.tipo === 'auth'); else if (_erFiltro === 'pagina') v = abertos.filter(e => e.tipo === 'pagina');
-  if (!v.length) { L.innerHTML = '<div class="er-vazio">✅ ' + (_erFiltro === 'todos' ? 'Ainda não há erros registados.' : 'Nenhum erro por resolver aqui. O sistema está limpo.') + '</div>'; return; }
-  L.innerHTML = v.slice(0, 80).map(e => '<div class="er-it ' + bdEsc(e.tipo) + (e.resolvido ? ' ok' : '') + '"><div class="er-top"><span class="er-tag t-' + bdEsc(e.tipo) + '">' + bdEsc(ER_TIPOS[e.tipo] || e.tipo) + '</span><span class="er-tag">' + bdEsc(ER_APPS[e.app] || e.app || '?') + '</span>' + (e.codigo ? '<span class="er-tag">' + bdEsc(e.codigo) + '</span>' : '') + '<span class="er-hora">' + erQuando(e.ultimo_em) + '</span>' + ((e.vezes || 1) > 1 ? '<span class="er-vz">×' + e.vezes + '</span>' : '') + '</div>'
-    + '<div class="er-msg">' + bdEsc(e.mensagem) + '</div>'
-    + '<div class="er-onde">' + [e.email ? '👤 ' + bdEsc(e.email) : '', e.loja_id ? '🏪 ' + bdEsc(erNomeLoja(e.loja_id)) : '', e.pagina ? '📄 ' + bdEsc(e.pagina) : '', e.versao ? 'v' + bdEsc(e.versao) : '', (e.vezes || 1) > 1 ? 'desde ' + erQuando(e.criado_em) : ''].filter(Boolean).join(' · ') + '</div>'
-    + (e.detalhe || e.agente ? '<details><summary>Detalhes técnicos</summary><pre>' + bdEsc((e.detalhe || '') + (e.agente ? '\n\nAparelho: ' + e.agente : '')) + '</pre></details>' : '')
-    + (e.resolvido ? '' : '<div class="er-res" id="er-res-' + e.id + '"></div><div class="er-acoes"><button class="er-auto" onclick="erResolverAuto(' + e.id + ')">🔧 Resolver este erro</button><button onclick="erResolver(' + e.id + ')">✔ Marcar como resolvido</button></div>') + '</div>').join('');
+// ---------- O que cada erro significa e como se resolve (em português simples) ----------
+const ER_PASTAS = [
+  { id:'supabase', nome:'Plano e projecto Supabase', desc:'Projecto em pausa, limites do plano, demasiados pedidos', cor:'#7c3aed' },
+  { id:'bd',       nome:'Banco de dados',            desc:'Tabelas, colunas, permissões e consultas que falharam', cor:'#dc2626' },
+  { id:'rede',     nome:'Ligação ao servidor',       desc:'Aparelhos que perderam a ligação ou o servidor não respondeu', cor:'#ea580c' },
+  { id:'auth',     nome:'Login e contas',            desc:'Entradas, senhas, confirmações de conta', cor:'#8b5cf6' },
+  { id:'pagina',   nome:'Páginas e funções da app',  desc:'Erros dentro da Loja, Monitores, Banca e Painel', cor:'#d97706' },
+  { id:'outros',   nome:'Outros',                    desc:'Tudo o que não encaixa nas outras pastas', cor:'#64748b' }
+];
+const ER_GRAV = { critico:'Crítico', importante:'Importante', aviso:'Aviso' };
+function erInfo(e){
+  const cod = String(e.codigo || ''), msg = String(e.mensagem || ''), txt = cod + ' ' + msg + ' ' + (e.detalhe || ''), n = e.vezes || 1;
+  const recente = Date.now() - new Date(e.ultimo_em).getTime() < 3600e3;
+  let pasta = ER_TIPOS[e.tipo] ? e.tipo : 'outros', g = 'importante', tit = msg, exp = '', passos = [];
+  if (/^540/.test(cod) || /paused|pausad/i.test(txt)) {
+    pasta = 'supabase'; g = 'critico'; tit = 'O projecto da Supabase está em pausa';
+    exp = 'A Supabase pôs o projecto em pausa (normalmente por falta de uso no plano grátis). Enquanto estiver assim, nenhuma loja consegue entrar nem vender online.';
+    passos = ['Entre em supabase.com e abra o projecto do SPAP.', 'Carregue em «Restore project» e espere 2 a 5 minutos.', 'Volte aqui e carregue em «Resolver automaticamente» para confirmar.'];
+  } else if (/^402/.test(cod) || /quota|billing|exceed/i.test(txt)) {
+    pasta = 'supabase'; g = 'critico'; tit = 'O plano da Supabase chegou ao limite';
+    exp = 'O espaço, o tráfego ou o número de pedidos do plano foi ultrapassado, e o servidor passou a recusar pedidos.';
+    passos = ['Entre em supabase.com → o projecto → Billing / Usage para ver o que chegou ao limite.', 'Renove ou suba o plano (ou espere pelo início do novo ciclo).', 'Volte aqui e carregue em «Resolver automaticamente».'];
+  } else if (/^429/.test(cod) || /rate limit|too many/i.test(txt)) {
+    pasta = 'supabase'; g = n >= 20 ? 'importante' : 'aviso'; tit = 'Demasiados pedidos ao servidor em pouco tempo';
+    exp = 'A Supabase travou temporariamente os pedidos porque chegaram muitos de uma vez (por exemplo, várias tentativas de login seguidas).';
+    passos = ['Espere alguns minutos: o bloqueio sai sozinho.', 'Se voltar a acontecer muitas vezes, veja em «Onde» que aparelho ou loja está a fazer os pedidos.'];
+  } else if (/42P01|PGRST205|PGRST20[0-9]|42703|42883|does not exist|could not find/i.test(txt)) {
+    pasta = 'bd'; g = 'importante'; tit = 'Falta uma tabela, coluna ou função no banco de dados';
+    exp = 'A app pediu ao banco de dados algo que ainda não existe lá. Acontece quando uma actualização da app precisa de um SQL que ainda não foi corrido.';
+    passos = ['Abra o Supabase → SQL Editor.', 'Corra o último ficheiro de actualização (.sql) que lhe foi enviado.', 'Volte aqui e carregue em «Resolver automaticamente»: o sistema testa a mesma tabela.'];
+  } else if (/^40[13]/.test(cod) || /42501|permission|policy|row-level|JWT/i.test(txt)) {
+    pasta = e.tipo === 'auth' ? 'auth' : 'bd'; g = 'importante'; tit = 'O banco de dados recusou o pedido (permissão)';
+    exp = 'O pedido chegou ao banco de dados, mas as regras de segurança não deixaram. Pode ser uma sessão expirada ou uma regra de permissões em falta.';
+    passos = ['Peça a quem teve o erro para sair da conta e entrar de novo.', 'Se continuar, corra no Supabase o SQL de permissões mais recente.', 'Carregue em «Resolver automaticamente» para testar.'];
+  } else if (/23505|duplicate key/i.test(txt)) {
+    pasta = 'bd'; g = 'aviso'; tit = 'Tentativa de gravar um registo repetido';
+    exp = 'O banco de dados recusou gravar algo que já existia (por exemplo, a mesma venda enviada duas vezes). Os dados ficam certos: o repetido não entra.';
+    passos = ['Normalmente não é preciso fazer nada.', 'Se acontecer muitas vezes na mesma loja, veja os Detalhes técnicos e envie ao programador.'];
+  } else if (/23503|foreign key/i.test(txt)) {
+    pasta = 'bd'; g = 'importante'; tit = 'Registo ligado a outro que já não existe';
+    exp = 'Tentou-se gravar algo ligado a um produto, venda ou loja que foi apagado entretanto.';
+    passos = ['Confirme em «Onde» qual a loja e a página.', 'Se for recorrente, envie os Detalhes técnicos ao programador.'];
+  } else if (/^5\d\d/.test(cod) || /timeout|upstream|unavailable|internal server/i.test(txt)) {
+    pasta = e.tipo === 'auth' ? 'auth' : (e.tipo === 'rede' ? 'rede' : 'bd'); g = recente || n >= 10 ? 'critico' : 'importante'; tit = 'O servidor do banco de dados falhou';
+    exp = 'A Supabase respondeu com erro ou demorou demais. Pode ser uma falha passageira ou um problema no servidor.';
+    passos = ['Veja em cima o cartão «Estado do banco de dados» e se a Supabase anuncia algum problema.', 'Se estiver tudo verde, carregue em «Resolver automaticamente»: o sistema testa o servidor agora.', 'Se continuar vermelho, espere e confirme em status.supabase.com.'];
+  } else if (e.tipo === 'rede' || /fetch|network|load failed/i.test(txt)) {
+    pasta = 'rede'; g = n >= 30 ? 'importante' : 'aviso'; tit = 'Um aparelho perdeu a ligação ao servidor';
+    exp = 'O pedido não chegou ao servidor: quase sempre é a internet do aparelho ou da loja que falhou naquele momento. As vendas ficam guardadas no aparelho e seguem quando a internet volta.';
+    passos = ['Se aconteceu só numa loja: confirme a internet desse aparelho (dados ou Wi-Fi).', 'Se aconteceu em várias lojas ao mesmo tempo: o problema é do servidor — veja «Estado do banco de dados».', 'Carregue em «Resolver automaticamente» para testar o servidor agora.'];
+  } else if (e.tipo === 'auth') {
+    pasta = 'auth';
+    if (/invalid login|credentials/i.test(txt)) { g = 'aviso'; tit = 'Email ou senha errados no login'; exp = 'Alguém tentou entrar com dados errados. Muitas vezes é só um engano a escrever.'; passos = ['Se for sempre a mesma pessoa, ajude-a a usar «Esqueci a senha».', 'Muitas tentativas seguidas da mesma conta podem indicar alguém a tentar adivinhar a senha.']; }
+    else if (/not confirmed|confirm/i.test(txt)) { g = 'importante'; tit = 'Conta ainda por confirmar'; exp = 'A conta foi criada mas não está confirmada, por isso não consegue entrar.'; passos = ['Corra no Supabase o SQL «registo sem código» (confirma as contas automaticamente).', 'Peça à pessoa para entrar de novo.']; }
+    else { g = 'importante'; tit = msg || 'Problema no login'; exp = 'O serviço de contas da Supabase devolveu um erro ao entrar, registar ou trocar a senha.'; passos = ['Veja os Detalhes técnicos para o motivo exacto.', 'Confirme no cartão «Estado do banco de dados» se o «Login (contas)» está verde.']; }
+  } else if (e.tipo === 'pagina') {
+    pasta = 'pagina'; g = n >= 10 ? 'importante' : 'aviso'; tit = 'Erro dentro da app';
+    exp = 'Uma função da app falhou no aparelho de quem a estava a usar' + (e.versao ? ' (versão ' + e.versao + ')' : '') + '. Pode já estar corrigido numa versão mais nova.';
+    passos = ['Carregue em «Resolver automaticamente»: se já houver uma versão mais nova publicada, o erro fica resolvido.', 'Peça a quem teve o erro para actualizar a app.', 'Se continuar a aparecer na versão mais recente, envie os Detalhes técnicos ao programador.'];
+  }
+  if (!exp) { exp = 'Erro registado pelo sistema. Veja os Detalhes técnicos para mais informação.'; passos = ['Carregue em «Resolver automaticamente» para o sistema testar.', 'Se continuar, envie os Detalhes técnicos ao programador.']; }
+  if (g === 'importante' && n >= 50) g = 'critico';
+  return { pasta, g, tit, exp, passos };
 }
+// quem/quando/como foi resolvido (no banco, se o SQL v2.9.312 foi corrido; senão guardado neste aparelho)
+function erResolucaoLocal(){ try { return JSON.parse(localStorage.getItem('spap_erros_resolucao') || '{}'); } catch(x) { return {}; } }
+function erResolucao(e){
+  const l = erResolucaoLocal()[e.id] || {};
+  return { em: e.resolvido_em || l.em || null, por: e.resolvido_por || l.por || null, como: e.resolucao || l.como || null };
+}
+let _erPasta = null, _erAba = 'abertos', _erSemColunas = false;
+function erPastaDe(e){ return erInfo(e).pasta; }
+function erDesenhar(){
+  const L = document.getElementById('er-lista'), ag = Date.now(); if (!L || !_erLista) return;
+  const abertos = _erLista.filter(e => !e.resolvido), criticos = abertos.filter(e => erInfo(e).g === 'critico'), feitos = _erLista.filter(e => e.resolvido);
+  document.getElementById('er-resumo').innerHTML =
+      '<span class="' + (abertos.length ? 'mau' : 'ok') + '"><b>' + abertos.length + '</b><small>Por resolver</small></span>'
+    + '<span class="' + (criticos.length ? 'mau' : 'ok') + '"><b>' + criticos.length + '</b><small>Críticos</small></span>'
+    + '<span class="ok"><b>' + feitos.length + '</b><small>Resolvidos (30 dias)</small></span>';
+  document.getElementById('er-filtros').innerHTML = window._adEmerg ? '' : (abertos.length ? '<button class="er-tudo" onclick="erResolverTudo()">🔧 Resolver todos automaticamente (' + abertos.length + ')</button>' : '')
+    + (feitos.length ? '<button class="er-limpar" onclick="erLimpar()">Apagar resolvidos</button>' : '');
+  if (!window._adEmerg) document.getElementById('er-aviso-sql').innerHTML = _erSemColunas ? '<div class="er-sql">ℹ️ Quem resolveu, quando e como está a ser guardado só neste aparelho. Para ficar guardado no banco de dados (para todos os super admins), corra no Supabase o SQL <b>atualizacao-v2.9.312-centro-de-problemas.sql</b>.</div>' : '';
+  if (_erPasta) return erDesenharPasta(_erPasta);
+  // ----- pastas -----
+  L.innerHTML = '<div class="erp-grelha">' + ER_PASTAS.map(p => {
+    const todos = _erLista.filter(e => erPastaDe(e) === p.id), ab = todos.filter(e => !e.resolvido), cr = ab.filter(e => erInfo(e).g === 'critico'), ok = todos.length - ab.length;
+    const ult = todos.reduce((m, e) => Math.max(m, new Date(e.ultimo_em).getTime()), 0);
+    const cl = cr.length ? 'critico' : ab.length ? 'aberto' : todos.length ? 'limpo' : 'vazia';
+    const est = cr.length ? cr.length + ' crítico(s)' : ab.length ? ab.length + ' por resolver' : todos.length ? 'Tudo resolvido' : 'Sem erros';
+    const cor = cr.length ? '#dc2626' : ab.length ? '#f59e0b' : todos.length ? '#22c55e' : '#cbd5e1';
+    return '<button class="erp ' + cl + '" onclick="erAbrirPasta(\'' + p.id + '\')" aria-label="Abrir pasta ' + bdEsc(p.nome) + '">'
+      + '<span class="erp-ic"><svg viewBox="0 0 46 38"><path d="M3 7a4 4 0 0 1 4-4h10l4 5h18a4 4 0 0 1 4 4v19a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z" fill="' + cor + '" opacity=".25"/><path d="M3 13a4 4 0 0 1 4-4h32a4 4 0 0 1 4 4v18a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z" fill="' + cor + '"/></svg>' + (ab.length ? '<span class="n">' + ab.length + '</span>' : '') + '</span>'
+      + '<b>' + bdEsc(p.nome) + '</b><small>' + bdEsc(p.desc) + '</small>'
+      + '<span class="erp-est">' + est + '</span>'
+      + '<small>' + ab.length + ' por resolver · ' + ok + ' resolvido(s)' + (ult ? ' · último ' + erQuando(new Date(ult)) : '') + '</small></button>';
+  }).join('') + '</div>';
+}
+function erAbrirPasta(id){ _erPasta = id; const p = (_erLista || []).filter(e => erPastaDe(e) === id); _erAba = p.some(e => !e.resolvido) ? 'abertos' : 'feitos'; erDesenhar(); const sec = document.getElementById('sec-erros'); if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+function erFecharPasta(){ _erPasta = null; erDesenhar(); }
+function erAbaPasta(a){ _erAba = a; erDesenharPasta(_erPasta); }
+function erDesenharPasta(id){
+  const L = document.getElementById('er-lista'), P = ER_PASTAS.find(x => x.id === id) || ER_PASTAS[5];
+  const todos = _erLista.filter(e => erPastaDe(e) === id), ab = todos.filter(e => !e.resolvido), fe = todos.filter(e => e.resolvido);
+  const ordem = { critico: 0, importante: 1, aviso: 2 };
+  const lista = (_erAba === 'abertos' ? ab : fe).slice().sort((a, b) => _erAba === 'abertos' ? (ordem[erInfo(a).g] - ordem[erInfo(b).g]) || (new Date(b.ultimo_em) - new Date(a.ultimo_em)) : new Date(erResolucao(b).em || b.ultimo_em) - new Date(erResolucao(a).em || a.ultimo_em));
+  L.innerHTML = '<div class="erp-aberta">'
+    + '<div class="erp-topo"><button class="erp-volta" onclick="erFecharPasta()" aria-label="Voltar às pastas" title="Voltar às pastas">←</button><div><b>📂 ' + bdEsc(P.nome) + '</b><small>' + bdEsc(P.desc) + '</small></div></div>'
+    + '<div class="erp-abas"><button class="' + (_erAba === 'abertos' ? 'on' : '') + '" onclick="erAbaPasta(\'abertos\')">⏳ Por resolver (' + ab.length + ')</button><button class="' + (_erAba === 'feitos' ? 'on' : '') + '" onclick="erAbaPasta(\'feitos\')">✅ Resolvidos (' + fe.length + ')</button></div>'
+    + '<div class="erp-corpo">' + (lista.length ? lista.slice(0, 100).map((e, i) => erCartao(e, i === 0 && _erAba === 'abertos')).join('')
+        : '<div class="erp-vazio">' + (_erAba === 'abertos' ? '✅ Nada por resolver nesta pasta.' : 'Ainda não há erros resolvidos nesta pasta.') + '</div>') + '</div></div>';
+}
+function erCartao(e, aberto){
+  const I = erInfo(e), R = erResolucao(e), feito = !!e.resolvido;
+  const fmt = d => d ? new Date(d).toLocaleString('pt-PT', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' }) : '—';
+  const info = [
+    ['Onde', bdEsc(ER_APPS[e.app] || e.app || '—') + (e.pagina ? ' · ' + bdEsc(e.pagina) : '')],
+    ['Loja', e.loja_id ? bdEsc(erNomeLoja(e.loja_id)) : '—'],
+    ['Quem', e.email ? bdEsc(e.email) : '—'],
+    ['Primeira vez', fmt(e.criado_em)],
+    ['Última vez', fmt(e.ultimo_em) + ' (' + erQuando(e.ultimo_em) + ')'],
+    ['Quantas vezes', String(e.vezes || 1) + ((e.vezes || 1) > 1 ? ' vezes' : ' vez')],
+    ['Versão da app', e.versao ? 'v' + bdEsc(e.versao) : '—'],
+    ['Código', e.codigo ? bdEsc(e.codigo) : '—']
+  ];
+  return '<details class="erx g-' + I.g + (feito ? ' feito' : '') + '"' + (aberto ? ' open' : '') + '><summary>'
+    + '<div class="erx-l1"><span class="erx-g ' + (feito ? 'feito' : I.g) + '">' + (feito ? '✅ Resolvido' : ER_GRAV[I.g]) + '</span><span class="er-tag">' + bdEsc(ER_APPS[e.app] || e.app || '?') + '</span>' + ((e.vezes || 1) > 1 ? '<span class="erx-vz">×' + e.vezes + '</span>' : '') + '<span class="erx-hora">' + erQuando(feito && R.em ? R.em : e.ultimo_em) + '</span></div>'
+    + '<div class="erx-tit">' + bdEsc(I.tit) + '</div>'
+    + (I.tit !== e.mensagem ? '<div class="erx-sub">' + bdEsc(e.mensagem) + '</div>' : '')
+    + '</summary><div class="erx-det">'
+    + '<div class="erx-sec"><h5>O que significa</h5><p>' + bdEsc(I.exp) + '</p></div>'
+    + '<div class="erx-info">' + info.map(x => '<span><i>' + x[0] + '</i>' + x[1] + '</span>').join('') + '</div>'
+    + (feito
+        ? '<div class="erx-feito">✅ <b>Resolvido</b>' + (R.em ? ' em ' + fmt(R.em) : '') + (R.por ? ' por ' + bdEsc(R.por) : '') + '<br>' + (R.como ? '<b>Como:</b> ' + bdEsc(R.como) : 'Sem nota de como foi resolvido.') + '</div>'
+        : '<div class="erx-sec"><h5>Como resolver</h5><ol>' + I.passos.map(x => '<li>' + bdEsc(x) + '</li>').join('') + '</ol></div>')
+    + (e.detalhe || e.agente ? '<details style="margin-top:10px"><summary>Detalhes técnicos</summary><pre>' + bdEsc((e.detalhe || '') + (e.agente ? '\n\nAparelho: ' + e.agente : '')) + '</pre></details>' : '')
+    + (window._adEmerg && e.id !== -1 ? '<div class="er-sql" style="margin-top:10px">⏸ Resolver e marcar como resolvido ficam disponíveis quando o banco de dados voltar.</div>'
+      : e.id === -1 ? (feito ? '' : '<div class="er-acoes"><button class="er-auto" onclick="adTestarEmergencia()">🔄 Testar o banco de dados agora</button></div>')
+      : feito
+        ? '<div class="er-acoes"><button class="er-reabrir" onclick="erReabrir(' + e.id + ')">↩ Reabrir</button></div>'
+        : '<div class="er-res" id="er-res-' + e.id + '"></div>'
+          + '<div class="er-acoes"><button class="er-auto" onclick="erResolverAuto(' + e.id + ')">🔧 Resolver automaticamente</button><button onclick="erPedirNota(' + e.id + ')">✔ Marcar como resolvido</button></div>'
+          + '<div class="erx-nota" id="er-nota-' + e.id + '"><textarea id="er-nota-t-' + e.id + '" placeholder="Como foi resolvido? (opcional — ex.: «corri o SQL v2.9.306»)"></textarea><div class="er-acoes"><button class="er-auto" onclick="erResolver(' + e.id + ')">Confirmar: está resolvido</button><button onclick="document.getElementById(\'er-nota-' + e.id + '\').classList.remove(\'on\')">Cancelar</button></div></div>')
+    + '</div></details>';
+}
+function erPedirNota(id){ const n = document.getElementById('er-nota-' + id); if (n) { n.classList.add('on'); const t = document.getElementById('er-nota-t-' + id); if (t) t.focus(); } }
+// grava «resolvido» com quem/quando/como; se o banco ainda não tiver essas colunas, grava só «resolvido» e guarda o resto aqui
+async function erMarcar(id, resolvido, como){
+  const quem = (window._adEmail || '').toLowerCase() || null, em = new Date().toISOString();
+  let dados = resolvido ? { resolvido: true, resolvido_em: em, resolvido_por: quem, resolucao: como || null } : { resolvido: false, resolvido_em: null, resolvido_por: null, resolucao: null };
+  let { error } = await supabaseClient.from('spap_erros').update(dados).eq('id', id);
+  if (error && /resolvido_em|resolvido_por|resolucao|PGRST204|42703|column/i.test((error.message || '') + (error.code || ''))) {
+    _erSemColunas = true;
+    ({ error } = await supabaseClient.from('spap_erros').update({ resolvido: !!resolvido }).eq('id', id));
+  }
+  if (error) return error;
+  const loc = erResolucaoLocal();
+  if (resolvido) loc[id] = { em, por: quem, como: como || null }; else delete loc[id];
+  try { localStorage.setItem('spap_erros_resolucao', JSON.stringify(loc)); } catch(x) {}
+  const e = (_erLista || []).find(x => x.id === id);
+  if (e) { e.resolvido = !!resolvido; if (!_erSemColunas) Object.assign(e, dados); }
+  erGuardarCopia();
+  return null;
+}
+async function erReabrir(id){ const err = await erMarcar(id, false); if (err) return notif('Não foi possível: ' + err.message, true); erDesenhar(); adAlertaGeral(); notif('↩ Erro reaberto'); }
+// cópia dos erros neste aparelho: o Painel continua a mostrá-los se o banco de dados cair (modo de emergência)
+function erGuardarCopia(){ try { if (_erLista) localStorage.setItem('spap_admin_erros_copia', JSON.stringify({ t: Date.now(), l: _erLista.slice(0, 200) })); } catch(x) {} }
+function erLerCopia(){ try { return JSON.parse(localStorage.getItem('spap_admin_erros_copia') || 'null'); } catch(x) { return null; } }
 function erNomeLoja(id){ try { const l = (window.todasLojas || window.lojas || []).find(x => String(x.id) === String(id)); return l ? (l.nome || l.nome_empresa || id) : id; } catch(e) { return id; } }
 /* ===== Resolver um erro específico =====
    Cada tipo de erro é verificado de verdade:
@@ -1884,9 +2213,8 @@ async function erResolverAuto(id, silencioso){
   if (box) { box.className = 'er-res a'; box.innerHTML = '<i class="er-spin"></i>A verificar este erro…'; }
   let r; try { r = await erDiagnostico(e); } catch(x) { r = { ok: false, msg: 'Não foi possível verificar: ' + (x.message || x) }; }
   if (r.ok) {
-    const { error } = await supabaseClient.from('spap_erros').update({ resolvido: true }).eq('id', id);
+    const error = await erMarcar(id, true, 'Resolvido automaticamente: ' + String(r.msg || '').replace(/<[^>]+>/g, ''));
     if (error) { if (box) { box.className = 'er-res mau'; box.textContent = 'Verificado, mas não foi possível marcar como resolvido: ' + error.message; } return false; }
-    e.resolvido = true;
     if (box) { box.className = 'er-res ok'; box.innerHTML = '✅ <b>Resolvido.</b> ' + r.msg; }
     if (!silencioso) { notif('✅ Erro resolvido'); setTimeout(() => { erDesenhar(); adAlertaGeral(); }, 2600); }
     return true;
@@ -1902,7 +2230,11 @@ async function erResolverTudo(){
   setTimeout(() => { erDesenhar(); adAlertaGeral(); }, 2200);
   notif(n ? '✅ ' + n + ' de ' + ab.length + ' erro(s) resolvido(s)' : 'Nenhum erro ficou resolvido — vê a explicação em cada um', !n);
 }
-async function erResolver(id){ const { error } = await supabaseClient.from('spap_erros').update({ resolvido: true }).eq('id', id); if (error) return notif('Não foi possível: ' + error.message, true); const e = _erLista.find(x => x.id === id); if (e) e.resolvido = true; erDesenhar(); adAlertaGeral(); notif('✅ Marcado como resolvido'); }
+async function erResolver(id){
+  const t = document.getElementById('er-nota-t-' + id), como = t ? t.value.trim() : '';
+  const err = await erMarcar(id, true, como || 'Marcado como resolvido à mão.'); if (err) return notif('Não foi possível: ' + err.message, true);
+  erDesenhar(); adAlertaGeral(); notif('✅ Marcado como resolvido');
+}
 async function erLimpar(){ const { error } = await supabaseClient.from('spap_erros').delete().eq('resolvido', true); if (error) return notif('Não foi possível: ' + error.message, true); _erLista = _erLista.filter(e => !e.resolvido); erDesenhar(); notif('🗑️ Erros resolvidos apagados'); }
 // Alerta no topo do painel com o problema mais importante do sistema
 function adAlertaGeral(){

@@ -1,8 +1,8 @@
 {
-  "versao": "3.7.87",
-  "data": "2026-12-25",
+  "versao": "3.7.88",
+  "data": "2026-12-26",
   "novidades": [
-    "Inventário: produtos não encontrados já não voltam ao sistema, e os negativos ficam a 0."
+    "Melhorias internas de fiabilidade."
   ],
   "melhorias": [
     "Banca mais leve em telemóveis com pouca memória.",

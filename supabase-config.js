@@ -24,6 +24,25 @@ const SPAP_CHAVE_BANCA = 'sb-spap-banca';
 const SPAP_SUPER_ADMINS = ['joaomassuvir@gmail.com', 'bonifacioadelino1@gmail.com'];
 const SPAP_CHAVE_PADRAO = 'sb-' + String(SUPABASE_URL).replace(/^https?:\/\//, '').split('.')[0] + '-auth-token';
 function spapEhSuper(email) { return SPAP_SUPER_ADMINS.indexOf(String(email || '').trim().toLowerCase()) >= 0; }
+// O banco de dados (Supabase) está em baixo? Distingue de «este aparelho está sem internet»:
+// se o servidor não responde mas o nosso próprio site responde, o problema é do banco de dados.
+// Devolve { caiu, semInternet, status }
+function spapBdEmBaixo(ms) {
+  function pedir(url, h) {
+    var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null, to = setTimeout(function () { try { ctl && ctl.abort(); } catch (e) {} }, ms || 5000);
+    return fetch(url, { headers: h || {}, cache: 'no-store', signal: ctl ? ctl.signal : undefined })
+      .then(function (r) { clearTimeout(to); return { ok: r.ok, status: r.status }; }, function () { clearTimeout(to); return { ok: false, status: 0 }; });
+  }
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return Promise.resolve({ caiu: false, semInternet: true, status: 0 });
+  return pedir(SUPABASE_URL + '/auth/v1/health', { apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + SUPABASE_ANON_KEY }).then(function (h) {
+    if (h.ok || h.status === 401 || h.status === 403) return { caiu: false, status: h.status };
+    return pedir('version.json?t=' + Date.now()).then(function (s) { return s.ok ? { caiu: true, status: h.status } : { caiu: false, semInternet: true, status: h.status }; });
+  });
+}
+window.spapBdEmBaixo = spapBdEmBaixo;
+// Aparelho onde um super admin já entrou (para o abrir directamente no Painel quando o banco cai)
+function spapMarcarAparelhoSuper(email) { try { if (spapEhSuper(email)) localStorage.setItem('spap_super_aparelho', String(email).trim().toLowerCase()); } catch (e) {} }
+window.spapMarcarAparelhoSuper = spapMarcarAparelhoSuper;
 // Super admins com entrada automática: ao escrever este email + a senha certa pela 1ª vez,
 // o sistema cria sozinho a conta real (uma só vez) e entra. Aqui fica apenas a impressão
 // digital (SHA-256) da senha — nunca a senha em si — por isso não é visível a ninguém.
