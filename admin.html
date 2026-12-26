@@ -737,6 +737,18 @@ function _vtValor() {
   if (!t) return null;
   if (/^https:\/\//i.test(t)) return t;
   try { const j = JSON.parse(t); if (Array.isArray(j) || (j && (j.apiKey || j.url || j.iceServers))) return JSON.stringify(j); } catch (e) {}
+  // texto copiado do painel da Metered: «const iceServers = [ { urls: "…", username: "…", credential: "…" }, ];»
+  try {
+    const i = t.indexOf('['), f = t.lastIndexOf(']');
+    if (i >= 0 && f > i) {
+      const js = t.slice(i, f + 1)
+        .replace(/([{,]\s*)(urls|username|credential)\s*:/g, '$1"$2":')   // nomes sem aspas
+        .replace(/'/g, '"')
+        .replace(/,\s*([}\]])/g, '$1');                                   // vírgulas a mais no fim
+      const j = JSON.parse(js);
+      if (Array.isArray(j) && j.length && j.every(x => x && x.urls)) return JSON.stringify(j);
+    }
+  } catch (e) {}
   return undefined;   // inválido
 }
 async function carregarVideoTurn() {
